@@ -365,6 +365,25 @@ for (k in seq_len(nrow(sls))) {
     ARM_TEX[r$arm], comma(r$n),
     sprintf("%s (%s)", f3(r$estimate), f3(r$std.error)), fp(r$p.value), "")))
 }
+ctr <- g("analysis_26_post_review_checks", "arm_contrasts.csv")
+her <- g("analysis_26_post_review_checks", "heritage_dissociation_test.csv") %>%
+  filter(outcome == "SA_minus_ISOP")
+CTR_TEX <- c(human_park_slope = "Human-sound park slope",
+             human_x_civic_interaction = "Human $\\times$ civic moderation",
+             natural_park_slope = "Natural-share park slope",
+             natural_x_civic_interaction = "Natural $\\times$ civic moderation")
+lines <- c(lines, "\\addlinespace",
+  endr("\\multicolumn{6}{l}{China-minus-Europe contrasts (Wald; post-review sensitivities, native $p$)}"))
+for (q in names(CTR_TEX)) {
+  r <- filter(ctr, quantity == q)
+  lines <- c(lines, endr(rrow(paste0("\\quad ", CTR_TEX[q]), "", "",
+    sprintf("%s (%s)", f3(r$delta), f3(r$se)), fp(r$p), "")))
+}
+lines <- c(lines, "\\addlinespace",
+  endr("\\multicolumn{6}{l}{Heritage paired-outcome test (human sound on SA $-$ ISOP; post-review)}"),
+  endr(rrow("\\quad SA $-$ ISOP difference", "Europe",
+    sprintf("%s (%d)", comma(her$n), her$n_sites),
+    sprintf("%s (%s)", f3(her$estimate), f3(her$std.error)), fp(her$p.value), "")))
 lines <- c(lines, "\\bottomrule", "\\end{tabular}")
 wtab(lines, "siTab_arm_moderations.tex")
 
@@ -434,6 +453,7 @@ ovl  <- g("analysis_10_ordinal_and_site_robustness", "ordinal_vs_linear.csv") %>
   filter(term == "natural_share_zl")
 eqw  <- g("analysis_10_ordinal_and_site_robustness", "equal_site_weight.csv") %>%
   filter(term == "natural_share_zl")
+jnt  <- g("analysis_26_post_review_checks", "joint_model_complete_cases.csv")
 mun  <- g("analysis_18_mundlak_and_cluster_structure", "mundlak_decomposition.csv") %>%
   filter(term == "ns_within")
 sty  <- g("analysis_17_response_style_battery", "response_style_battery.csv") %>%
@@ -474,6 +494,14 @@ lines <- c(
        ovl$std.error[ovl$model == "polr_ordinal"], ovl$p.value[ovl$model == "polr_ordinal"]),
   row4("Equal site weights", eqw$estimate, eqw$std.error, eqw$p.value),
   row4("Within site (Mundlak)", mun$estimate, mun$std.error, mun$p.value),
+  row4("Joint with $L_\\mathrm{Aeq}$, complete cases (post-review)",
+       jnt$estimate[jnt$term == "natural_share_zl"],
+       jnt$std.error[jnt$term == "natural_share_zl"],
+       jnt$p.value[jnt$term == "natural_share_zl"]),
+  row4("\\quad $L_\\mathrm{Aeq}$ in the same model",
+       jnt$estimate[jnt$term == "laeq_a_zl"],
+       jnt$std.error[jnt$term == "laeq_a_zl"],
+       jnt$p.value[jnt$term == "laeq_a_zl"]),
   "\\addlinespace",
   row4("Ipsatised predictor", sty$estimate[sty$check == "ipsatised_predictor"],
        sty$std.error[sty$check == "ipsatised_predictor"],
@@ -698,7 +726,7 @@ wtab(lines, "siTab_behaviour.tex")
 # =============================================================================
 pt <- g("analysis_14_place_identity_premium", "premium_by_class_test.csv")
 pm <- g("analysis_14_place_identity_premium", "premium_class_means.csv")
-qs <- g("analysis_15_sa_premium_structure", "natural_share_quantile_slopes.csv")
+th <- g("analysis_26_post_review_checks", "threshold_specific_logits.csv")
 pl <- g("analysis_15_sa_premium_structure", "premium_structure_with_level.csv")
 PMOD_TEX <- c(composition_only_30sites = "Composition, 30 sites",
               composition_plus_level_28sites = "Comp. + level, 28 sites")
@@ -743,10 +771,12 @@ for (k in seq_len(nrow(pl))) {
                               fp(r$p.value), "")))
 }
 lines <- c(lines, "\\addlinespace",
-  endr("\\multicolumn{5}{l}{Natural-share quantile slopes on SA (site fixed effects)}"))
-for (k in seq_len(nrow(qs))) {
-  r <- qs[k, ]
-  lines <- c(lines, endr(rrow("", sprintf("$\\tau$ = %.2f", r$tau),
+  endr("\\multicolumn{5}{l}{Threshold-specific composition effects (log-odds per SD; post-review)}"))
+for (k in seq_len(nrow(th))) {
+  r <- th[k, ]
+  lines <- c(lines, endr(rrow("",
+                              sprintf("%s (%.1f\\%% above)", gsub(">=", "$\\\\geq$", r$threshold),
+                                      100 * r$share_above),
                               sprintf("%s (%s)", f3(r$estimate), f3(r$std.error)),
                               fp(r$p.value), "")))
 }
@@ -783,7 +813,7 @@ ABNP_TERM <- c(class4civic = "Civic (vs park)", class4heritage = "Heritage (vs p
                languageita = "Italian (vs English)",
                languagespa = "Spanish (vs English)",
                "language普通话" = "Mandarin (vs English)")
-lines <- c(lines, endr("\\multicolumn{5}{l}{Logistic model (vs park; language-adjusted)}"))
+lines <- c(lines, endr("\\multicolumn{5}{l}{Logistic model (vs park; language-adjusted, site random intercept)}"))
 for (k in seq_len(nrow(lg))) {
   r <- lg[k, ]
   if (r$term == "(Intercept)") next
@@ -809,11 +839,7 @@ lines <- c(
             sprintf("%s [%s, %s]", f3(dbq$beta_laeq_per_db),
                     f3(dbq$beta_laeq_ci_lo), f3(dbq$beta_laeq_ci_hi)))),
   endr(rrow("Natural-share effect per SD", f3(dbq$beta_natural_sd))),
-  endr(rrow("Implied dB-equivalent per SD of natural share (point)",
-            sprintf("%s dB", f1(dbq$db_equivalent_per_sd_natural)))),
-  endr(rrow("Bootstrap CI of the ratio",
-            sprintf("%s to %s dB (median %s)", f1(dbq$ratio_ci_lo),
-                    f1(dbq$ratio_ci_hi), f1(dbq$ratio_median)))),
+  endr(rrow("dB-equivalent per SD of natural share", "not estimable (unbounded)")),
   endr(rrow("Bootstrap share with near-zero denominator",
             f2(dbq$share_denom_negative))),
   "\\addlinespace",

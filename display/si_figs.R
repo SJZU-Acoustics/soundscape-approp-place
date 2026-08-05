@@ -378,20 +378,20 @@ p <- ggplot(pr, aes(x = premium, y = site_lab, colour = class4)) +
 save_fig(p, "siFig_premium.png", "single_column", height_in = 5.2, dir = SIFIG_DIR)
 
 # =============================================================================
-# SI Fig: quantile profile of the composition effect
+# SI Fig: threshold-specific profile of the composition effect (analysis 26;
+# replaces the quantile view, which degenerates on a five-point item)
 # =============================================================================
-qs <- g("analysis_15_sa_premium_structure", "natural_share_quantile_slopes.csv") %>%
-  mutate(lo = ci_lo(estimate, std.error), hi = ci_hi(estimate, std.error))
+th <- g("analysis_26_post_review_checks", "threshold_specific_logits.csv") %>%
+  mutate(threshold = factor(gsub(">=", "≥", threshold),
+                            levels = gsub(">=", "≥", threshold)))
 
-p <- ggplot(qs, aes(x = tau, y = estimate)) +
+p <- ggplot(th, aes(x = threshold, y = estimate)) +
   geom_hline(yintercept = 0, linewidth = 0.3, colour = "grey55") +
-  geom_errorbar(aes(ymin = lo, ymax = hi), width = 0, linewidth = 0.5,
+  geom_errorbar(aes(ymin = conf.low, ymax = conf.high), width = 0, linewidth = 0.5,
                 colour = "#0072B2") +
-  geom_line(linewidth = 0.4, colour = "#0072B2", alpha = 0.65) +
   geom_point(size = 1.8, colour = "#0072B2") +
-  scale_x_continuous(breaks = c(0.1, 0.25, 0.5, 0.75, 0.9)) +
-  labs(x = "SA quantile (tau)", y = "Natural-share effect on SA (SD/SD)") +
+  labs(x = "SA threshold cleared", y = "Natural-share effect (log-odds per SD)") +
   theme_pub()
-save_fig(p, "siFig_quantile.png", "single_column", aspect = 0.85, dir = SIFIG_DIR)
+save_fig(p, "siFig_thresholds.png", "single_column", aspect = 0.85, dir = SIFIG_DIR)
 
 message("si_figs.R done.")

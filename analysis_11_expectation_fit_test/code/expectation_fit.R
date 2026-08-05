@@ -50,13 +50,19 @@ write_csv(
   file.path(OUT, "mismatch_descriptives.csv"))
 
 # Models: mismatch alone -> + quality (natural share) -> + pleasantness -> + level
+# The ISOP outcome skips the pleasantness step: isop_zl cannot sit on its own
+# right-hand side (R silently drops the self-term, leaving a mislabelled no-op).
 run_outcome <- function(outc, tag) {
+  with_isop <- if (outc == "isop_zl") "" else "isop_zl + "
   steps <- list(
     mismatch_only = paste(outc, "~ mismatch_zl + language + (1 | site)"),
     plus_quality = paste(outc, "~ mismatch_zl + natural_share_zl + language + (1 | site)"),
-    plus_pleasantness = paste(outc, "~ mismatch_zl + natural_share_zl + isop_zl + language + (1 | site)"),
-    plus_level = paste(outc, "~ mismatch_zl + natural_share_zl + isop_zl + laeq_a_zl + language + (1 | site)")
+    plus_pleasantness = paste0(outc, " ~ mismatch_zl + natural_share_zl + ", with_isop,
+                               "language + (1 | site)"),
+    plus_level = paste0(outc, " ~ mismatch_zl + natural_share_zl + ", with_isop,
+                        "laeq_a_zl + language + (1 | site)")
   )
+  if (outc == "isop_zl") steps$plus_pleasantness <- NULL
   imap_dfr(steps, function(f, step) {
     ff <- as.formula(f)
     dd <- d %>% drop_na(any_of(setdiff(all.vars(ff), "site")))

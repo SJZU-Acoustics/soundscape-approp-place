@@ -33,7 +33,8 @@ dirs <- c("analysis_01_appropriateness_inventory/outcome/audit_tables",
           "analysis_22_arm_stratified_moderations/outcome",
           "analysis_23_person_generality/outcome",
           "analysis_24_city_replication/outcome",
-          "analysis_25_loudness_conditioning/outcome")
+          "analysis_25_loudness_conditioning/outcome",
+          "analysis_26_post_review_checks/outcome")
 for (d in dirs) dir.create(d, recursive = TRUE, showWarnings = FALSE)
 
 scripts <- c(
@@ -60,6 +61,8 @@ scripts <- c(
   "analysis_23_person_generality/code/person_generality.R",
   "analysis_24_city_replication/code/city_replication.R",
   "analysis_25_loudness_conditioning/code/loudness_conditioning.R",
+  "analysis_26_post_review_checks/code/post_review_checks.R",
+  "analysis_26_post_review_checks/code/loudness_share_bootstrap.R",
   "display/fig1_composition_vs_level.R",
   "display/fig2_generality.R",
   "display/fig3_natural_by_class.R",
