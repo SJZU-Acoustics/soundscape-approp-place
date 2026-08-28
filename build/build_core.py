@@ -476,6 +476,7 @@ def normalise_china(df: pd.DataFrame) -> pd.DataFrame:
     out["visitor_status_raw"] = clean_code(df["是否为附近居民"])
     out["companionship_raw"] = clean_code(df["结伴状况"])
     out["recording_length_s"] = optional_numeric(df, "RecordingLength")
+    out["acoustic_channels"] = to_numeric(df["acoustic_channels"]).astype("Int64")
 
     for spec in CORE_VARIABLES:
         out[spec["clean_name"]] = to_numeric(df[spec["original"]]) if spec["original"] in df.columns else np.nan
@@ -526,6 +527,7 @@ def normalise_europe(df: pd.DataFrame) -> pd.DataFrame:
     out["visitor_status_raw"] = df["misc03"].astype("string")
     out["companionship_raw"] = df["uni00"].astype("string")
     out["recording_length_s"] = optional_numeric(df, "RecordingLength")
+    out["acoustic_channels"] = pd.Series(pd.NA, index=df.index, dtype="Int64")
 
     for spec in CORE_VARIABLES:
         out[spec["clean_name"]] = to_numeric(df[spec["original"]]) if spec["original"] in df.columns else np.nan
@@ -697,8 +699,31 @@ def build_china_frame() -> pd.DataFrame:
     # ID 1204: analytic age missing, row retained (P19 ruling, 2026-08-05).
     df.loc[ids.eq(1204).to_numpy(), "Age"] = None
 
+    # Acoustics: available-channel battery (binaural is not required, because
+    # every analysis reads only the two-ear average; monaural rows enter with
+    # their single valid channel). Value = the workbook 均值 where both
+    # channels exist ((L+R)/2 -- asserted in both directions), else the one
+    # valid channel; rows the workbook marks 音频是否分析 != 1 carry no
+    # battery. acoustic_channels (2/1/0, from LAeq channel presence) records
+    # provenance; Europe rows leave it missing (their delivered battery is
+    # average-channel only).
+    audio_ok = pd.to_numeric(master_series("音频是否分析"), errors="coerce")
+    laeq_l = pd.to_numeric(master_series("LAeq-L"), errors="coerce")
+    laeq_r = pd.to_numeric(master_series("LAeq-R"), errors="coerce")
+    df["acoustic_channels"] = (laeq_l.notna().astype(int)
+                               + laeq_r.notna().astype(int))
     for col_0519 in CHINA_AZ_PRESENT:
-        df[col_0519] = master_series(MASTER_ACOUSTIC_MAP[col_0519])
+        master_name = MASTER_ACOUSTIC_MAP[col_0519]
+        mean_vals = pd.to_numeric(master_series(master_name), errors="coerce")
+        lch = pd.to_numeric(master_series(master_name.replace("-均值", "-L")),
+                            errors="coerce")
+        rch = pd.to_numeric(master_series(master_name.replace("-均值", "-R")),
+                            errors="coerce")
+        if (mean_vals.notna() & (lch.isna() | rch.isna())).any():
+            raise RuntimeError(f"{master_name} present without both channels")
+        if (mean_vals.isna() & lch.notna() & rch.notna()).any():
+            raise RuntimeError(f"{master_name} missing despite both channels")
+        df[col_0519] = mean_vals.fillna(lch).fillna(rch).where(audio_ok.eq(1))
 
     site = master_series("地点").astype("string").str.strip()
     site = site.replace(MASTER_SITE_LABEL)

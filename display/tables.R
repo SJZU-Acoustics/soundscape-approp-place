@@ -126,7 +126,7 @@ lines <- c(
             ese(t2_mun$estimate, t2_mun$std.error), fp(t2_mun$p.value))),
   "\\addlinespace",
   endr(rrow("$L_\\mathrm{Aeq}$ $\\rightarrow$ SA",
-            sprintf("Total (screen; $q$ = %.3f)", la_total$q),
+            sprintf("Total ($q$ = %.3f)", la_total$q),
             ese(la_total$estimate, la_total$std.error), fp(la_total$p.value))),
   endr(rrow("", "Within site (Mundlak)",
             ese(la_within$estimate, la_within$std.error), fp(la_within$p.value))),
@@ -373,14 +373,14 @@ CTR_TEX <- c(human_park_slope = "Human-sound park slope",
              natural_park_slope = "Natural-share park slope",
              natural_x_civic_interaction = "Natural $\\times$ civic moderation")
 lines <- c(lines, "\\addlinespace",
-  endr("\\multicolumn{6}{l}{China-minus-Europe contrasts (Wald; post-review sensitivities, native $p$)}"))
+  endr("\\multicolumn{6}{l}{China-minus-Europe contrasts (Wald; sensitivity analyses, uncorrected $p$)}"))
 for (q in names(CTR_TEX)) {
   r <- filter(ctr, quantity == q)
   lines <- c(lines, endr(rrow(paste0("\\quad ", CTR_TEX[q]), "", "",
     sprintf("%s (%s)", f3(r$delta), f3(r$se)), fp(r$p), "")))
 }
 lines <- c(lines, "\\addlinespace",
-  endr("\\multicolumn{6}{l}{Heritage paired-outcome test (human sound on SA $-$ ISOP; post-review)}"),
+  endr("\\multicolumn{6}{l}{Heritage paired-outcome test (human sound on SA $-$ ISOP; sensitivity analysis)}"),
   endr(rrow("\\quad SA $-$ ISOP difference", "Europe",
     sprintf("%s (%d)", comma(her$n), her$n_sites),
     sprintf("%s (%s)", f3(her$estimate), f3(her$std.error)), fp(her$p.value), "")))
@@ -494,7 +494,7 @@ lines <- c(
        ovl$std.error[ovl$model == "polr_ordinal"], ovl$p.value[ovl$model == "polr_ordinal"]),
   row4("Equal site weights", eqw$estimate, eqw$std.error, eqw$p.value),
   row4("Within site (Mundlak)", mun$estimate, mun$std.error, mun$p.value),
-  row4("Joint with $L_\\mathrm{Aeq}$, complete cases (post-review)",
+  row4("Joint with $L_\\mathrm{Aeq}$, complete cases (sensitivity)",
        jnt$estimate[jnt$term == "natural_share_zl"],
        jnt$std.error[jnt$term == "natural_share_zl"],
        jnt$p.value[jnt$term == "natural_share_zl"]),
@@ -729,7 +729,7 @@ pm <- g("analysis_14_place_identity_premium", "premium_class_means.csv")
 th <- g("analysis_26_post_review_checks", "threshold_specific_logits.csv")
 pl <- g("analysis_15_sa_premium_structure", "premium_structure_with_level.csv")
 PMOD_TEX <- c(composition_only_30sites = "Composition, 30 sites",
-              composition_plus_level_28sites = "Comp. + level, 28 sites")
+              composition_plus_level_30sites = "Comp. + level, 30 sites")
 
 lines <- c(
   "\\begin{tabular}{ll lll}",
@@ -771,7 +771,7 @@ for (k in seq_len(nrow(pl))) {
                               fp(r$p.value), "")))
 }
 lines <- c(lines, "\\addlinespace",
-  endr("\\multicolumn{5}{l}{Threshold-specific composition effects (log-odds per SD; post-review)}"))
+  endr("\\multicolumn{5}{l}{Threshold-specific composition effects (log-odds per SD; sensitivity analysis)}"))
 for (k in seq_len(nrow(th))) {
   r <- th[k, ]
   lines <- c(lines, endr(rrow("",
@@ -839,11 +839,12 @@ lines <- c(
             sprintf("%s [%s, %s]", f3(dbq$beta_laeq_per_db),
                     f3(dbq$beta_laeq_ci_lo), f3(dbq$beta_laeq_ci_hi)))),
   endr(rrow("Natural-share effect per SD", f3(dbq$beta_natural_sd))),
-  endr(rrow("dB-equivalent per SD of natural share", "not estimable (unbounded)")),
-  endr(rrow("Bootstrap share with near-zero denominator",
+  endr(rrow("dB-equivalent per SD of natural share",
+            "unstable; not reported")),
+  endr(rrow("Bootstrap share with a negative level slope",
             f2(dbq$share_denom_negative))),
   "\\addlinespace",
-  endr("\\multicolumn{2}{l}{$N_5$ headline models (estimate (SE), $p$)}"))
+  endr("\\multicolumn{2}{l}{$N_5$ main models (estimate (SE), $p$)}"))
 for (k in seq_len(nrow(n5m))) {
   r <- n5m[k, ]
   lines <- c(lines, endr(rrow(

@@ -36,7 +36,7 @@ p2 <- premium_from(
   d %>% drop_na(soundscape_appropriateness_zl, laeq_a_zl,
                 all_of(paste0(SOURCES, "_zl"))) %>%
     mutate(site = site_key),
-  "composition_plus_level_28sites")
+  "composition_plus_level_30sites")
 
 site_meta <- d %>% distinct(site_key, site_label, region, class4)
 premiums <- bind_rows(p1, p2) %>%
