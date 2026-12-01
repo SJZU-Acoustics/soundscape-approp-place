@@ -6,7 +6,7 @@
 # human sound cuts pleasantness and the overall evaluation but leaves
 # appropriateness untouched.
 # Sources: analysis_22 (arm-stratified human slopes and M2 tests),
-# analysis_12 (human slopes by class for SA / OA / ISO pleasantness).
+# analysis_12 (human slopes by class for SA / OA / Pleasantness).
 # =============================================================================
 
 source(file.path(dirname(sub("--file=", "", grep("--file=", commandArgs(FALSE), value = TRUE)[1])), "style.R"))
@@ -41,7 +41,7 @@ p_a <- ggplot(slopes, aes(x = class2, y = estimate, colour = arm, group = arm)) 
            lineheight = 1.1) +
   scale_colour_manual(values = ARM_COLS, labels = ARM_LABELS) +
   scale_x_discrete(labels = c(park = "Park", civic = "Civic")) +
-  scale_y_continuous(limits = c(-0.24, 0.13), breaks = seq(-0.2, 0.1, 0.1)) +
+  scale_y_continuous(limits = c(-0.24, 0.17), breaks = seq(-0.2, 0.1, 0.1)) +
   labs(x = NULL, y = "Human-sound effect on SA (SD/SD)", colour = NULL) +
   theme_pub() +
   theme(legend.position = "inside", legend.position.inside = c(0.97, 0.97),
@@ -53,7 +53,7 @@ her <- read_csv(odir("analysis_12_human_forgiveness_by_place", "human_slope_by_c
   filter(class4 == "heritage") %>%
   mutate(outcome = factor(OUTCOME_LABELS[outcome],
                           levels = c("Appropriateness", "Overall evaluation",
-                                     "ISO pleasantness")))
+                                     "Pleasantness")))
 
 p_b <- ggplot(her, aes(x = outcome, y = human_sounds_zl.trend)) +
   geom_hline(yintercept = 0, linewidth = 0.3, colour = "grey55") +
@@ -63,7 +63,8 @@ p_b <- ggplot(her, aes(x = outcome, y = human_sounds_zl.trend)) +
   scale_x_discrete(labels = function(x) sub(" ", "\n", x)) +
   scale_y_continuous(limits = c(-0.40, 0.13),
                      breaks = c(-0.3, -0.2, -0.1, 0, 0.1),
-                     labels = number_format(accuracy = 0.1)) +
+                     labels = function(x) gsub("-", "−", number(x, accuracy = 0.1),
+                                               fixed = TRUE)) +
   labs(x = NULL, y = "Human-sound effect (SD/SD)") +
   theme_pub()
 

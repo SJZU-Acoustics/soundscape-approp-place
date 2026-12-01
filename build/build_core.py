@@ -1,6 +1,6 @@
 """Build the pooled analysis-ready table for the paper
-"Sound-source composition and place function shape the appropriateness of
-urban soundscapes" from public inputs.
+"Sound-source composition, place function and the appropriateness of urban
+soundscapes" from public inputs.
 
 Inputs (all in data/):
   - SSID_China_urban_soundscape_survey_2018_2025.xlsx  -- the Chinese survey
@@ -457,7 +457,7 @@ def normalise_china(df: pd.DataFrame) -> pd.DataFrame:
     out["language_code_raw"] = clean_code(df["语言"])
     out["language_name"] = df["语言名称"].astype("string")
     out["survey_version"] = pd.NA
-    out["start_time"] = pd.NaT
+    out["start_time"] = df["问卷日期"]          # survey date; no clock time recorded
     out["end_time"] = pd.NaT
     out["latitude"] = pd.NA
     out["longitude"] = pd.NA
@@ -531,6 +531,17 @@ def normalise_europe(df: pd.DataFrame) -> pd.DataFrame:
 
     for spec in CORE_VARIABLES:
         out[spec["clean_name"]] = to_numeric(df[spec["original"]]) if spec["original"] in df.columns else np.nan
+
+    # Prof Zhang, 17 October 2026: exclude the unreliable Noorderplantsoen
+    # acoustic measurements, retaining all eight survey responses. Source
+    # workbooks remain immutable; no inferred level offset is applied.
+    excluded = out["location_id_raw"].eq("Noorderplantsoen")
+    acoustic_columns = [s["clean_name"] for s in CORE_VARIABLES
+                        if s["category"] in {"acoustic_average", "psychoacoustic_average"}]
+    assert excluded.sum() == 8
+    assert out.loc[excluded, "laeq_a"].notna().sum() == 6
+    out.loc[excluded, acoustic_columns] = np.nan
+    out.loc[excluded, "acoustic_channels"] = 0
 
     return out
 
@@ -642,6 +653,22 @@ def build_core(frames: dict[str, pd.DataFrame]) -> pd.DataFrame:
     return core
 
 
+def parse_survey_date(value) -> pd.Timestamp:
+    """Read the workbook's 问卷日期, which holds true dates, 'Y.M.D' strings and
+    yyyymmdd numbers side by side."""
+    import datetime as dt
+
+    if isinstance(value, (dt.date, dt.datetime)):
+        return pd.Timestamp(value).normalize()
+    if isinstance(value, (int, float)) and not pd.isna(value):
+        return pd.to_datetime(str(int(value)), format="%Y%m%d")
+    if isinstance(value, str):
+        parts = value.strip().split(".")
+        if len(parts) == 3 and all(p.isdigit() for p in parts):
+            return pd.Timestamp(year=int(parts[0]), month=int(parts[1]), day=int(parts[2]))
+    return pd.NaT
+
+
 def load_deposit_lut():
     from python_calamine import CalamineWorkbook
 
@@ -730,6 +757,13 @@ def build_china_frame() -> pd.DataFrame:
     df["场地名称"] = site
     df["LocationID"] = site
     df["场地编码"] = pd.to_numeric(master_series("场地编码"), errors="coerce").astype(int)
+
+    # Survey date; it supplies the per-site collection periods of the site
+    # inventory (Supplementary Table S1).
+    df["问卷日期"] = master_series("问卷日期").map(parse_survey_date)
+    if df["问卷日期"].isna().any():
+        raise RuntimeError(f"{int(df['问卷日期'].isna().sum())} China rows lack a "
+                           "survey date in the survey workbook")
 
     # Guardrails carried over from the working pipeline.
     olympic = df.loc[df["ID"].between(2627, 2671), "场地名称"].unique().tolist()

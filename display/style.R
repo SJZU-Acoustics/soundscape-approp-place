@@ -66,7 +66,7 @@ SOURCE_COLS   <- c(traffic_noise = "#D55E00", other_noise = "#CC79A7",
 # Outcomes compared in the dissociation panels.
 OUTCOME_LABELS <- c(soundscape_appropriateness = "Appropriateness",
                     overall_soundscape = "Overall evaluation",
-                    isop = "ISO pleasantness")
+                    isop = "Pleasantness")
 
 # ---- Site label map (English) --------------------------------------------------
 # China: pinyin scheme shared with projects 10/12. Europe: SSID display names.
@@ -159,6 +159,30 @@ add_tags <- function(p, size = 11) {
     theme(plot.tag = element_text(size = size, face = "bold",
                                   family = BASE_FAMILY, hjust = 0))
 }
+
+# ---- Minus sign on numeric axes ---------------------------------------------------
+# Tick labels keep ggplot's default number format but print negatives with the
+# minus sign (U+2212). Defining the two constructors here covers every continuous
+# position scale, explicit or default; a scale that passes its own `labels` keeps it.
+minus_labels <- function(x) {
+  out <- format(x, trim = TRUE, justify = "left")
+  out[is.na(x)] <- NA
+  gsub("-", "−", out, fixed = TRUE)
+}
+# Values outside explicit axis limits are dropped by ggplot without a warning
+# (an interval vanishes while its point stays), so the build stops instead.
+oob_stop <- function(x, range = c(0, 1)) {
+  bad <- is.finite(x) & (x < range[1] - 1e-9 | x > range[2] + 1e-9)
+  if (any(bad))
+    stop(sprintf("axis limits [%s, %s] exclude plotted values: %s",
+                 range[1], range[2],
+                 paste(signif(unique(x[bad]), 3), collapse = ", ")), call. = FALSE)
+  x
+}
+scale_x_continuous <- function(..., labels = minus_labels, oob = oob_stop)
+  ggplot2::scale_x_continuous(..., labels = labels, oob = oob)
+scale_y_continuous <- function(..., labels = minus_labels, oob = oob_stop)
+  ggplot2::scale_y_continuous(..., labels = labels, oob = oob)
 
 # ---- Saver ----------------------------------------------------------------------
 save_fig <- function(plot, file, width_mode = "double_column",

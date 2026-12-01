@@ -2,7 +2,7 @@
 # credited, which places are MORE appropriate than their sound predicts?
 # Site BLUPs from the full model are the premium; tested against class
 # (heritage hypothesis: San Marco-type spaces over-perform). Two model bases:
-# composition-only (all 30 sites) and composition+level (28 acoustic sites).
+# composition-only (all 30 sites) and composition+level (29 acoustic sites).
 
 source("_shared/helpers.R")
 OUT <- file.path(PROJECT_DIR, "analysis_14_place_identity_premium/outcome")
@@ -36,7 +36,7 @@ p2 <- premium_from(
   d %>% drop_na(soundscape_appropriateness_zl, laeq_a_zl,
                 all_of(paste0(SOURCES, "_zl"))) %>%
     mutate(site = site_key),
-  "composition_plus_level_30sites")
+  "composition_plus_level_29sites")
 
 site_meta <- d %>% distinct(site_key, site_label, region, class4)
 premiums <- bind_rows(p1, p2) %>%

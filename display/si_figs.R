@@ -57,15 +57,15 @@ p_b <- ggplot(dist, aes(x = sa, y = share, fill = language)) +
 slp <- g("analysis_03_sa_invariance_gate", "sa_iso_slopes_by_language.csv") %>%
   mutate(language = factor(LANG[language], levels = unname(LANG)),
          lo = ci_lo(estimate, std.error), hi = ci_hi(estimate, std.error),
-         axis = ifelse(term == "isop_zl", "ISO pleasantness", "ISO eventfulness"))
+         axis = ifelse(term == "isop_zl", "Pleasantness", "Eventfulness"))
 
 p_c <- ggplot(slp, aes(x = estimate, y = language, colour = axis)) +
   geom_vline(xintercept = 0, linewidth = 0.3, colour = "grey55") +
   geom_errorbar(aes(xmin = lo, xmax = hi), width = 0, linewidth = 0.5,
                 orientation = "y", position = position_dodge(width = 0.45)) +
   geom_point(size = 1.7, position = position_dodge(width = 0.45)) +
-  scale_colour_manual(values = c("ISO pleasantness" = "#0072B2",
-                                 "ISO eventfulness" = "#D55E00"), name = NULL) +
+  scale_colour_manual(values = c("Pleasantness" = "#0072B2",
+                                 "Eventfulness" = "#D55E00"), name = NULL) +
   labs(x = "Slope of SA on ISO coordinate (SD/SD)", y = NULL) +
   theme_pub(base_size = 8) +
   theme(legend.position = "top", legend.key.spacing.x = unit(4, "pt"),
@@ -112,8 +112,8 @@ scr <- g("analysis_04_psychoacoustic_dose_response", "sa_indicator_screen.csv") 
                         `Roughness R` = "Roughness *R*",
                         `Tonality T` = "Tonality *T*",
                         `Fluctuation strength F` = "Fluctuation strength *F*",
-                        `L10-L90 (level dynamics)` = "*L*<sub>10</sub>-*L*<sub>90</sub><br>(level dynamics)",
-                        `N10-N90 (loudness range)` = "*N*<sub>10</sub>-*N*<sub>90</sub><br>(loudness range)"),
+                        `L10-L90 (level dynamics)` = "*L*<sub>A10</sub> \u2212 *L*<sub>A90</sub><br>(sound-level range)",
+                        `N10-N90 (loudness range)` = "*N*<sub>10</sub> \u2212 *N*<sub>90</sub><br>(loudness range)"),
          panel = ifelse(adjustment == "adjusted", "Covariate-adjusted",
                         "Beyond LAeq (level held)"))
 
@@ -125,7 +125,7 @@ mk_screen <- function(sub) {
                   orientation = "y", colour = "#0072B2") +
     geom_point(aes(shape = sig), size = 1.8, colour = "#0072B2", fill = "white") +
     scale_shape_manual(values = c(`TRUE` = 16, `FALSE` = 21), guide = "none") +
-    scale_x_continuous(limits = c(-0.14, 0.14), breaks = seq(-0.1, 0.1, 0.1)) +
+    scale_x_continuous(limits = c(-0.16, 0.16), breaks = seq(-0.1, 0.1, 0.1)) +
     labs(x = "Effect on SA (SD/SD)", y = NULL) +
     theme_pub() +
     theme(axis.text.y = ggtext::element_markdown())
@@ -218,10 +218,10 @@ t3 <- bind_rows(
               lo = ci_lo, hi = ci_hi),
   g("analysis_17_response_style_battery", "response_style_battery.csv") %>%
     filter(check == "interaction_styleproof") %>%
-    t3_se_row("Style-proofed"),
+    t3_se_row("Response-style check"),
   g("analysis_18_mundlak_and_cluster_structure", "mundlak_decomposition.csv") %>%
     filter(term == "ns_within:laeq_within") %>%
-    t3_se_row("Within x within (Mundlak)"),
+    t3_se_row("Within \u00D7 within (Mundlak)"),
   g("analysis_19_composition_coding_multiverse", "coding_multiverse_grid.csv") %>%
     filter(coding == "dominant_binary", term == "T3_interaction") %>%
     t3_se_row("Binary coding")) %>%
@@ -232,7 +232,7 @@ t3 <- t3 %>%
   mutate(label = fct_recode(label,
     "Within-site<br>bootstrap"     = "Within-site bootstrap",
     "Site-cluster<br>bootstrap"    = "Site-cluster bootstrap",
-    "Within x within<br>(Mundlak)" = "Within x within (Mundlak)"))
+    "Within \u00D7 within<br>(Mundlak)" = "Within \u00D7 within (Mundlak)"))
 
 p <- ggplot(t3, aes(x = estimate, y = label)) +
   geom_vline(xintercept = 0, linewidth = 0.3, colour = "grey55") +
@@ -240,27 +240,27 @@ p <- ggplot(t3, aes(x = estimate, y = label)) +
                 orientation = "y", colour = "#0072B2") +
   geom_point(size = 1.8, colour = "#0072B2") +
   scale_x_continuous(limits = c(-0.115, 0.062), breaks = seq(-0.08, 0.04, 0.04)) +
-  labs(x = "Level x composition\ninteraction (SD)", y = NULL) +
+  labs(x = "Level \u00D7 composition\ninteraction (SD)", y = NULL) +
   theme_pub() +
   theme(plot.margin = margin(5.5, 10, 5.5, 5.5),
         axis.text.y = ggtext::element_markdown())
 save_fig(p, "siFig_t3.png", "single_column", aspect = 0.85, dir = SIFIG_DIR)
 
 # =============================================================================
-# SI Fig: expectation-fit theory test
+# SI Fig: class-typical profile test (unsigned mismatch)
 # =============================================================================
 mp <- g("analysis_11_expectation_fit_test", "mismatch_coefficient_path.csv") %>%
   mutate(lo = ci_lo(estimate, std.error), hi = ci_hi(estimate, std.error),
          step = factor(recode(step, mismatch_only = "Mismatch\nonly",
-                              plus_quality = "+ composition\nquality",
+                              plus_quality = "+ natural\nshare",
                               plus_pleasantness = "+ ISO\npleasantness",
                               plus_level = "+ measured\nlevel"),
-                       levels = c("Mismatch\nonly", "+ composition\nquality",
+                       levels = c("Mismatch\nonly", "+ natural\nshare",
                                   "+ ISO\npleasantness", "+ measured\nlevel")),
          outcome = factor(recode(outcome, SA = "Appropriateness",
-                                 OA = "Overall evaluation", ISOP = "ISO pleasantness"),
+                                 OA = "Overall evaluation", ISOP = "Pleasantness"),
                           levels = c("Appropriateness", "Overall evaluation",
-                                     "ISO pleasantness")))
+                                     "Pleasantness")))
 
 p_a <- ggplot(mp, aes(x = step, y = estimate, colour = outcome, group = outcome)) +
   geom_hline(yintercept = 0, linewidth = 0.3, colour = "grey55") +
@@ -270,28 +270,13 @@ p_a <- ggplot(mp, aes(x = step, y = estimate, colour = outcome, group = outcome)
   geom_point(size = 1.6, position = position_dodge(width = 0.3)) +
   scale_colour_manual(values = c("Appropriateness" = "#0072B2",
                                  "Overall evaluation" = "#E69F00",
-                                 "ISO pleasantness" = "#D55E00"), name = NULL) +
+                                 "Pleasantness" = "#D55E00"), name = NULL) +
   labs(x = NULL, y = "Unsigned-mismatch effect (SD/SD)") +
   theme_pub(base_size = 8, axis_title_size = 9) +
   theme(legend.position = "inside", legend.position.inside = c(0.97, 0.05),
         legend.justification = c(1, 0))
 
-sd_ <- g("analysis_11_expectation_fit_test", "signed_deviation_decomposition.csv") %>%
-  mutate(lo = ci_lo(estimate, std.error), hi = ci_hi(estimate, std.error),
-         label = ifelse(term == "nat_dev_zl", "More-than-typical\nnatural sound",
-                        "More-than-typical\nmechanical sound"))
-
-p_b <- ggplot(sd_, aes(x = label, y = estimate)) +
-  geom_hline(yintercept = 0, linewidth = 0.3, colour = "grey55") +
-  geom_errorbar(aes(ymin = lo, ymax = hi), width = 0, linewidth = 0.5,
-                colour = "#0072B2") +
-  geom_point(size = 2, colour = "#0072B2") +
-  scale_y_continuous(limits = c(-0.21, 0.18), breaks = seq(-0.2, 0.1, 0.1)) +
-  labs(x = NULL, y = "Signed-deviation effect on SA (SD/SD)") +
-  theme_pub(base_size = 8, axis_title_size = 9)
-
-fig <- add_tags((p_a | p_b) + plot_layout(widths = c(1.5, 1)))
-save_fig(fig, "siFig_fit.png", "double_column", aspect = 0.42, dir = SIFIG_DIR)
+save_fig(p_a, "siFig_fit.png", "single_column", aspect = 0.85, dir = SIFIG_DIR)
 
 # =============================================================================
 # SI Fig: eventfulness fit, language-stratified
@@ -316,8 +301,8 @@ p <- ggplot(ev, aes(x = class4, y = isoe_zl.trend, colour = class4,
   scale_x_discrete(labels = CLASS_LABELS) +
   labs(x = NULL, y = "Eventfulness effect on SA (SD/SD)") +
   theme_pub() +
-  theme(legend.position = "inside", legend.position.inside = c(0.03, 0.98),
-        legend.justification = c(0, 1))
+  theme(legend.position = "inside", legend.position.inside = c(0.98, 0.03),
+        legend.justification = c(1, 0))
 save_fig(p, "siFig_eventfulness.png", "single_column", aspect = 0.85, dir = SIFIG_DIR)
 # Mandarin sites have no heritage/transport class: those classes appear for
 # English sites only.
@@ -357,7 +342,7 @@ p <- ggplot(bp, aes(x = step, y = estimate, colour = outcome, group = outcome)) 
 save_fig(p, "siFig_behaviour.png", "single_column", aspect = 0.85, dir = SIFIG_DIR)
 
 # =============================================================================
-# SI Fig: place-identity premium by site
+# SI Fig: site differences in SA beyond composition
 # =============================================================================
 pr <- g("analysis_14_place_identity_premium", "site_premium_rankings.csv") %>%
   filter(model == "composition_only_30sites") %>%
@@ -370,7 +355,7 @@ p <- ggplot(pr, aes(x = premium, y = site_lab, colour = class4)) +
   geom_vline(xintercept = 0, linewidth = 0.3, colour = "grey55") +
   geom_point(size = 1.6) +
   scale_colour_manual(values = CLASS_COLS, labels = CLASS_LABELS, name = NULL) +
-  labs(x = "Site SA premium beyond composition (SD)", y = NULL) +
+  labs(x = "Site difference in SA beyond composition (SD)", y = NULL) +
   theme_pub(base_size = 7, axis_title_size = 8) +
   theme(legend.position = "inside", legend.position.inside = c(0.98, 0.04),
         legend.justification = c(1, 0),

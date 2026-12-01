@@ -101,11 +101,15 @@ thresholds <- map_dfr(2:5, function(k) {
   dd <- dt %>% mutate(y = as.integer(soundscape_appropriateness >= k))
   m <- glmer(y ~ natural_share_zl + language + (1 | site), family = binomial,
              data = dd, control = glmerControl(optimizer = "bobyqa"))
+  # Log-odds are not comparable across cut points with different prevalences;
+  # the average marginal effect gives the same slope on the probability scale.
+  p_hat <- fitted(m)
   broom.mixed::tidy(m, effects = "fixed", conf.int = TRUE) %>%
     filter(term == "natural_share_zl") %>%
     transmute(threshold = paste0("SA >= ", k), share_above = mean(dd$y),
               estimate, std.error, conf.low, conf.high, p.value,
-              or = exp(estimate), or_low = exp(conf.low), or_high = exp(conf.high))
+              or = exp(estimate), or_low = exp(conf.low), or_high = exp(conf.high),
+              ame_per_sd = mean(estimate * p_hat * (1 - p_hat)))
 })
 write_csv(thresholds, file.path(OUT, "threshold_specific_logits.csv"))
 

@@ -49,7 +49,9 @@ strata <- read_csv(odir("analysis_23_person_generality", "composition_slope_by_p
                                 "Higher", "Lower", "Female", "Male"))) %>%
   forest_headers(block_col = "group")
 
-pooled_t2 <- 0.2855  # base-model estimate (analysis_09), reference line
+pooled_t2 <- read_csv(odir("analysis_09_person_covariate_robustness", "headline_covariate_ladder.csv"), show_col_types = FALSE) %>%
+  filter(model == "base", term == "natural_share_zl") %>% pull(estimate)
+stopifnot(length(pooled_t2) == 1)
 
 p_b <- ggplot(strata, aes(x = natural_share_zl.trend, y = label)) +
   geom_vline(xintercept = 0, linewidth = 0.3, colour = "grey55") +
@@ -104,7 +106,7 @@ style <- read_csv(odir("analysis_17_response_style_battery", "response_style_bat
   transmute(label = recode(check,
                            ipsatised_predictor = "Ipsatised predictor",
                            scale_use_controls = "Scale-use controls",
-                           both_sides_styleproof = "Both sides style-proofed"),
+                           both_sides_styleproof = "Ipsatised predictor,<br>outcome adjusted"),
             block = "Response style", estimate, se = std.error)
 
 pc_dat <- bind_rows(lad, ipw, struct, eqw, mun, style) %>%

@@ -1,15 +1,14 @@
 # Master script -- run from the repository root:  Rscript run_all.R
 # 1. Builds the pooled analysis-ready table from the public inputs
-#    (see data/README.md) unless it already exists.
+#    (see data/README.md), applying the current acoustic exclusions.
 # 2. Runs every analysis module that feeds a display item.
 # 3. Regenerates all main and SI figures and tables.
 
 core <- "analysis_01_appropriateness_inventory/outcome/clean_data/clean_core_analysis.csv"
-if (!file.exists(core)) {
-  message("== build/build_core.py (assembling the analysis table)")
-  status <- system2("python3", "build/build_core.py")
-  if (status != 0 || !file.exists(core)) stop("build_core.py failed -- see data/README.md")
-}
+message("== build/build_core.py (assembling the analysis table)")
+status <- system2(Sys.getenv("P14_PYTHON", "python3"), "build/build_core.py")
+if (status != 0 || !file.exists(core)) stop("build_core.py failed -- see data/README.md")
+
 
 dirs <- c("analysis_01_appropriateness_inventory/outcome/audit_tables",
           "analysis_02_sa_divergence/outcome",
@@ -29,12 +28,15 @@ dirs <- c("analysis_01_appropriateness_inventory/outcome/audit_tables",
           "analysis_17_response_style_battery/outcome",
           "analysis_18_mundlak_and_cluster_structure/outcome",
           "analysis_19_composition_coding_multiverse/outcome",
+          "analysis_20_moderation_robustness/outcome",
           "analysis_21_eventfulness_fit/outcome",
           "analysis_22_arm_stratified_moderations/outcome",
           "analysis_23_person_generality/outcome",
           "analysis_24_city_replication/outcome",
           "analysis_25_loudness_conditioning/outcome",
-          "analysis_26_post_review_checks/outcome")
+          "analysis_26_post_review_checks/outcome",
+          "analysis_27_second_review_checks/outcome",
+          "analysis_28_landuse_misclassification_and_transfer/outcome")
 for (d in dirs) dir.create(d, recursive = TRUE, showWarnings = FALSE)
 
 scripts <- c(
@@ -56,6 +58,7 @@ scripts <- c(
   "analysis_17_response_style_battery/code/response_style.R",
   "analysis_18_mundlak_and_cluster_structure/code/mundlak_cluster.R",
   "analysis_19_composition_coding_multiverse/code/coding_multiverse.R",
+  "analysis_20_moderation_robustness/code/moderation_robustness.R",
   "analysis_21_eventfulness_fit/code/eventfulness_fit.R",
   "analysis_22_arm_stratified_moderations/code/arm_stratified.R",
   "analysis_23_person_generality/code/person_generality.R",
@@ -63,6 +66,8 @@ scripts <- c(
   "analysis_25_loudness_conditioning/code/loudness_conditioning.R",
   "analysis_26_post_review_checks/code/post_review_checks.R",
   "analysis_26_post_review_checks/code/loudness_share_bootstrap.R",
+  "analysis_27_second_review_checks/code/second_review_checks.R",
+  "analysis_28_landuse_misclassification_and_transfer/code/landuse_misclassification_and_transfer.R",
   "display/fig1_composition_vs_level.R",
   "display/fig2_generality.R",
   "display/fig3_natural_by_class.R",
@@ -77,4 +82,4 @@ for (s in scripts) {
   status <- system2("Rscript", s)
   if (status != 0) stop("FAILED: ", s)
 }
-message("All display items regenerated (figures/ and output/).")
+message("All display items regenerated (figures/, output/ and tables/si/).")

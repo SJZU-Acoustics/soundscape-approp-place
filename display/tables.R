@@ -14,12 +14,20 @@ source(file.path(EXPLORE, "_shared/helpers.R"))
 fp  <- function(p) ifelse(p < 0.001, "$<$0.001", sprintf("%.3f", p))
 f3  <- function(x) sprintf("$%.3f$", x)   # math mode for proper minus signs
 f2  <- function(x) sprintf("$%.2f$", x)
-f1  <- function(x) sprintf("%.1f", x)
+f1  <- function(x) ifelse(is.na(x), "--", sprintf("%.1f", x))
 eci <- function(est, lo, hi) sprintf("%s [%s, %s]", f3(est), f3(lo), f3(hi))
 ese <- function(est, se) eci(est, ci_lo(est, se), ci_hi(est, se))
 
+# SI table bodies go to tables/si/; float, caption and font size live in
+# supplementary/supplementary_information.tex, per
+# knowledge/Supplementary_information_standard.md.
+SI_TAB_DIR <- file.path(dirname(OUT_DIR), "tables", "si")
+dir.create(SI_TAB_DIR, recursive = TRUE, showWarnings = FALSE)
+
 wtab <- function(lines, file) {
-  writeLines(lines, file.path(OUT_DIR, file))
+  dest <- if (startsWith(file, "siTab")) SI_TAB_DIR else OUT_DIR
+  lines <- gsub("ISOP", "\\\\textit{ISO-P}", lines)
+  writeLines(lines, file.path(dest, file))
   message("  wrote ", file)
 }
 rrow <- function(...) paste(c(...), collapse = " & ")
@@ -27,6 +35,14 @@ endr <- function(x) paste0(x, " \\\\")
 
 CLASS_TEX <- c(park = "Park", civic = "Civic", heritage = "Heritage",
                transport = "Transport")
+# Acoustic indicator names with their symbols set as symbols
+IND_TEX <- c("LAeq" = "$L_\\mathrm{Aeq}$",
+             "L10-L90 (level dynamics)" = "$L_{\\mathrm{A10}}-L_{\\mathrm{A90}}$ (sound-level range)",
+             "Loudness N" = "Loudness $N$", "Loudness N5" = "Loudness $N_5$",
+             "N10-N90 (loudness range)" = "$N_{10}-N_{90}$ (loudness range)",
+             "Sharpness S" = "Sharpness $S$", "Roughness R" = "Roughness $R$",
+             "Fluctuation strength F" = "Fluctuation strength $F$",
+             "Tonality T" = "Tonality $T$")
 
 # ---- Load clean data (descriptives only) -----------------------------------------
 d <- load_sa_data("pooled") %>%
@@ -112,11 +128,19 @@ m1c <- filter(m_arm, moderation == "M1_natural_x_civic", arm == "china")
 m1e <- filter(m_arm, moderation == "M1_natural_x_civic", arm == "europe")
 m2c <- filter(m_arm, moderation == "M2_human_x_civic", arm == "china")
 m2e <- filter(m_arm, moderation == "M2_human_x_civic", arm == "europe")
+tr_sum <- g("analysis_28_landuse_misclassification_and_transfer", "loso_loco_transfer_summary.csv")
+mc_sum <- g("analysis_28_landuse_misclassification_and_transfer", "landuse_misclassification_summary.csv")
+loso_m0 <- filter(tr_sum, scheme == "LOSO_29_sites", model == "M0_level_only")
+loso_m2 <- filter(tr_sum, scheme == "LOSO_29_sites", model == "M2_source_composition")
+loco_m3 <- filter(tr_sum, scheme == "LOCO_5_cities", model == "M3_landuse_x_composition_universal")
+mc_all  <- filter(mc_sum, stratum == "Pooled_All")
+mc_park <- filter(mc_sum, stratum == "Pooled_park")
+mc_her  <- filter(mc_sum, stratum == "Pooled_heritage")
 
 lines <- c(
   "\\begin{tabular}{llll}",
   "\\toprule",
-  endr(rrow("Estimand", "Model", "Estimate [95\\% CI]", "$p$")),
+  endr(rrow("Estimand", "Model / scope", "Estimate", "$p$")),
   "\\midrule",
   endr(rrow("Natural share $\\rightarrow$ SA", "Total (site RE)",
             ese(t2_total$estimate, t2_total$std.error), fp(t2_total$p.value))),
@@ -140,36 +164,81 @@ lines <- c(
   endr(rrow("", "Europe",
             ese(m2e$estimate, m2e$std.error), fp(m2e$p.value))),
   "\\addlinespace",
-  endr(rrow("\\makecell[l]{Appropriate-but-not-pleasant,\\\\transport (vs park)}", "Logistic, OR",
+  endr(rrow("\\makecell[l]{Appropriate-but-not-pleasant,\\\\transport (vs park)}",
+            sprintf("Logistic, OR ($q$ = %.3f)", abnp_or$q),
             sprintf("%s [%s, %s]", f2(abnp_or$odds_ratio),
                     f2(exp(abnp_or$estimate - 1.96 * abnp_or$std.error)),
                     f2(exp(abnp_or$estimate + 1.96 * abnp_or$std.error))),
             fp(abnp_or$p.value))),
+  "\\addlinespace",
+  endr(rrow("Held-out site (29 sites)", "Level only",
+            sprintf("$R^2$ = %s ($\\rho$ = %s)", sprintf("$%.4f$", loso_m0$oos_r2), f3(loso_m0$site_spearman_rho)), "--")),
+  endr(rrow("", "Composition",
+            sprintf("$R^2$ = %s ($\\rho$ = %s)", f3(loso_m2$oos_r2), f3(loso_m2$site_spearman_rho)),
+            fp(loso_m2$p_vs_m0_wilcox))),
+  endr(rrow("Held-out city (5 cities)", "Composition + class",
+            sprintf("$R^2$ = %s ($\\rho$ = %s)", f3(loco_m3$oos_r2), f3(loco_m3$site_spearman_rho)),
+            fp(loco_m3$p_vs_m0_wilcox))),
+  "\\addlinespace",
+  endr(rrow("Appropriate (SA $\\geq$ 4)", "Above 65 dB",
+            sprintf("%.1f\\%% (%.1f--%.1f\\%%)",
+                    100 * mc_all$fpr_loud65_sa4, 100 * mc_park$fpr_loud65_sa4, 100 * mc_her$fpr_loud65_sa4), "--")),
+  endr(rrow("", "Negative pleasantness",
+            sprintf("%.1f\\%% (%.1f--%.1f\\%%)",
+                    100 * mc_all$fpr_isop_neg_raw, 100 * mc_park$fpr_isop_neg_raw, 100 * mc_her$fpr_isop_neg_raw), "--")),
   "\\bottomrule", "\\end{tabular}")
 wtab(lines, "table2_headline.tex")
 
 # =============================================================================
 # SI: site inventory
 # =============================================================================
+# Basis of each class assignment (site typology file; Chinese glosses dropped)
+# and the collection period (first to last survey month, number of survey days).
+basis <- read_csv(SITE_TYPOLOGY_CSV, show_col_types = FALSE) %>%
+  transmute(site_key,
+            basis = gsub("\\s*\\([^)]*\\p{Han}[^)]*\\)", "", classification_basis, perl = TRUE))
+fmt_period <- function(t0, t1) {
+  m0 <- month.abb[as.integer(format(t0, "%m"))]   # locale-independent
+  m1 <- month.abb[as.integer(format(t1, "%m"))]
+  y0 <- format(t0, "%Y"); y1 <- format(t1, "%Y")
+  ifelse(y0 != y1, sprintf("%s %s--%s %s", m0, y0, m1, y1),
+         ifelse(m0 != m1, sprintf("%s--%s %s", m0, m1, y1), sprintf("%s %s", m1, y1)))
+}
+period <- d %>%
+  mutate(day = as.Date(start_time)) %>%
+  group_by(site_key) %>%
+  summarise(period = fmt_period(min(day), max(day)), days = n_distinct(day),
+            .groups = "drop")
+
 prof <- g("analysis_01_appropriateness_inventory",
           file.path("audit_tables", "sa_site_profile.csv")) %>%
   label_sites() %>%
+  left_join(basis, by = "site_key") %>%
+  left_join(period, by = "site_key") %>%
   mutate(class4 = CLASS4_FROM_SPACE[space_class],
          class4 = factor(class4, levels = CLASS_LEVELS)) %>%
   arrange(region, class4, desc(n))
+stopifnot(!anyNA(prof$basis), !anyNA(prof$period))
 
 lines <- c(
-  "\\begin{tabular}{llll rrrr}",
+  "\\begin{tabular}{lll p{8.7cm} lr rrrr}",
   "\\toprule",
-  endr(rrow("Site", "City", "Class", "Arm", "$n$", "Acoustic $n$",
+  endr(rrow("Site", "City", "Class", "Basis of the class assignment",
+            "Collection period", "Days", "$n$", "Acoustic $n$",
             "SA mean", "$L_\\mathrm{Aeq}$ dB")),
   "\\midrule")
-for (k in seq_len(nrow(prof))) {
-  r <- prof[k, ]
-  lines <- c(lines, endr(rrow(
-    r$site_en, r$site_city, CLASS_TEX[as.character(r$class4)], r$region,
-    r$n, r$n_battery_complete, f2(r$sa_mean),
-    ifelse(is.na(r$laeq_mean), "--", f1(r$laeq_mean)))))
+for (arm in c("China", "Europe")) {
+  sub <- filter(prof, region == arm)
+  lines <- c(lines, endr(sprintf("\\multicolumn{10}{l}{%s arm}", arm)))
+  for (k in seq_len(nrow(sub))) {
+    r <- sub[k, ]
+    lines <- c(lines, endr(rrow(
+      paste0("\\quad ", r$site_en), r$site_city, CLASS_TEX[as.character(r$class4)],
+      r$basis, r$period, r$days,
+      r$n, r$n_battery_complete, f2(r$sa_mean),
+      ifelse(is.na(r$laeq_mean), "--", f1(r$laeq_mean)))))
+  }
+  if (arm == "China") lines <- c(lines, "\\addlinespace")
 }
 lines <- c(lines, "\\bottomrule", "\\end{tabular}")
 wtab(lines, "siTab_sites.tex")
@@ -188,15 +257,15 @@ lines <- c(
   "\\toprule",
   endr(rrow("Language", "$n$", "\\makecell[c]{SA\\\\mean (SD)}",
             "\\makecell[c]{Ceiling\\\\\\%}", "\\makecell[c]{Floor\\\\\\%}",
-            "\\makecell[l]{SA $\\sim$ ISO-P\\\\slope (SE)}",
-            "\\makecell[l]{SA $\\sim$ ISO-E\\\\slope (SE)}")),
+            "\\makecell[l]{SA $\\sim$ \\textit{ISO-P}\\\\slope (SE)}",
+            "\\makecell[l]{SA $\\sim$ \\textit{ISO-E}\\\\slope (SE)}")),
   "\\midrule")
 for (k in seq_len(nrow(dist))) {
   r <- dist[k, ]; s <- slp[slp$language == ifelse(r$language_name == "eng", "eng",
                                                   ifelse(r$language_name == "ita", "ita",
                                                          ifelse(r$language_name == "spa", "spa", "普通话"))), ]
   lines <- c(lines, endr(rrow(
-    LANG[r$language_name], r$n, sprintf("%s (%s)", f2(r$mean), f2(r$sd)),
+    LANG[r$language_name], comma(r$n), sprintf("%s (%s)", f2(r$mean), f2(r$sd)),
     f1(100 * r$ceiling), f1(100 * r$floor),
     sprintf("%s (%s)", f3(s$estimate_isop_zl), f3(s$std.error_isop_zl)),
     sprintf("%s (%s)", f3(s$estimate_isoe_zl), f3(s$std.error_isoe_zl)))))
@@ -232,7 +301,7 @@ for (a in levels(scr$adjustment)) {
   for (k in seq_len(nrow(sub))) {
     r <- sub[k, ]
     lines <- c(lines, endr(rrow(
-      ifelse(k == 1, ADJ_TEX[a], ""), r$label, r$n,
+      ifelse(k == 1, ADJ_TEX[a], ""), IND_TEX[r$label], comma(r$n),
       sprintf("%s (%s)", f3(r$estimate), f3(r$std.error)),
       fp(r$p.value), fp(r$q))))
   }
@@ -242,7 +311,7 @@ lines <- c(lines, "\\bottomrule", "\\end{tabular}")
 wtab(lines, "siTab_screen.tex")
 
 # =============================================================================
-# SI: source-weight profiles (SA / OA / ISO-P)
+# SI: source-weight profiles (SA / OA / \\textit{ISO-P})
 # =============================================================================
 sw <- g("analysis_05_source_composition", "source_weight_profiles.csv") %>%
   filter(arm == "pooled") %>%
@@ -328,6 +397,39 @@ for (k in seq_len(nrow(emm))) {
 lines <- c(lines, "\\bottomrule", "\\end{tabular}")
 wtab(lines, "siTab_class_slopes.tex")
 
+# Checks on the class moderations (analysis 20): the same checks the main
+# composition effect receives, applied to the focal interaction contrasts.
+mr <- g("analysis_20_moderation_robustness", "moderation_robustness_battery.csv")
+MR_TEX <- c("natural_share_zl:class4civic" = "Natural share $\\times$ civic",
+            "natural_share_zl:class4transport" = "Natural share $\\times$ transport",
+            "human_sounds_zl:class4civic" = "Human sounds $\\times$ civic")
+MR_IPS <- c("natural_share_zl:class4civic" = "natural_ips_zl:class4civic",
+            "natural_share_zl:class4transport" = "natural_ips_zl:class4transport",
+            "human_sounds_zl:class4civic" = "human_ips_zl:class4civic")
+est_p <- function(r) sprintf("%s (%s), %s", f3(r$estimate), f3(r$std.error), fp(r$p.value))
+lines <- c(
+  "\\begin{tabular}{l llll}",
+  "\\toprule",
+  endr(rrow("Contrast (vs park)",
+            "\\makecell[l]{Equal site weights\\\\estimate (SE), $p$}",
+            "\\makecell[l]{Leave-one-site-out\\\\range}",
+            "\\makecell[l]{Site-cluster bootstrap\\\\95\\% interval}",
+            "\\makecell[l]{Response-style check\\\\estimate (SE), $p$}")),
+  "\\midrule")
+for (tm in names(MR_TEX)) {
+  eq <- filter(mr, grepl("equal_site_weight", model), term == tm)
+  lo <- filter(mr, grepl("loso", model), term == tm)
+  cb <- filter(mr, grepl("cluster_bootstrap", model), term == tm)
+  st <- filter(mr, grepl("styleproof", model), term == MR_IPS[tm])
+  stopifnot(nrow(eq) == 1, nrow(lo) == 1, nrow(cb) == 1, nrow(st) == 1, lo$sign_flips == 0)
+  lines <- c(lines, endr(rrow(MR_TEX[tm], est_p(eq),
+                              sprintf("%s to %s", f3(lo$min_est), f3(lo$max_est)),
+                              sprintf("[%s, %s]", f3(cb$ci_lo), f3(cb$ci_hi)),
+                              est_p(st))))
+}
+lines <- c(lines, "\\bottomrule", "\\end{tabular}")
+wtab(lines, "siTab_class_checks.tex")
+
 # =============================================================================
 # SI: arm-stratified moderations and simple slopes
 # =============================================================================
@@ -338,23 +440,27 @@ ARM_TEX <- c(china = "China", europe = "Europe",
 MOD_TEX <- c(M1_natural_x_civic = "Natural share $\\times$ civic (vs park)",
              M2_human_x_civic = "Human sounds $\\times$ civic (vs park)")
 
+arm_cb <- g("analysis_27_second_review_checks", "arm_moderation_cluster_bootstrap.csv")
 lines <- c(
-  "\\begin{tabular}{ll rrrr}",
+  "\\begin{tabular}{ll rrrl}",
   "\\toprule",
-  endr(rrow("Moderation", "Arm", "$n$ (sites)", "Estimate (SE)", "$p$", "")),
+  endr(rrow("Moderation", "Arm", "$n$ (sites)", "Estimate (SE)", "$p$",
+            "\\makecell[l]{Site-cluster bootstrap\\\\95\\% interval}")),
   "\\midrule")
 for (m in names(MOD_TEX)) {
   sub <- filter(mods, moderation == m)
   for (k in seq_len(nrow(sub))) {
     r <- sub[k, ]
+    cb <- filter(arm_cb, moderation == m, arm == r$arm)
     lines <- c(lines, endr(rrow(
       ifelse(k == 1, MOD_TEX[m], ""), ARM_TEX[r$arm],
       sprintf("%s (%d)", comma(r$n), r$n_sites),
-      sprintf("%s (%s)", f3(r$estimate), f3(r$std.error)), fp(r$p.value), "")))
+      sprintf("%s (%s)", f3(r$estimate), f3(r$std.error)), fp(r$p.value),
+      ifelse(nrow(cb) == 1, sprintf("[%s, %s]", f3(cb$ci_lo), f3(cb$ci_hi)), ""))))
   }
   lines <- c(lines, "\\addlinespace")
 }
-lines <- c(lines, endr("\\multicolumn{6}{l}{Simple slopes (park / civic, by arm)}"))
+lines <- c(lines, endr("\\multicolumn{6}{l}{Slopes from separate fits within each class and arm}"))
 for (k in seq_len(nrow(sls))) {
   r <- sls[k, ]
   lines <- c(lines, endr(rrow(
@@ -380,8 +486,8 @@ for (q in names(CTR_TEX)) {
     sprintf("%s (%s)", f3(r$delta), f3(r$se)), fp(r$p), "")))
 }
 lines <- c(lines, "\\addlinespace",
-  endr("\\multicolumn{6}{l}{Heritage paired-outcome test (human sound on SA $-$ ISOP; sensitivity analysis)}"),
-  endr(rrow("\\quad SA $-$ ISOP difference", "Europe",
+  endr("\\multicolumn{6}{l}{Heritage paired-outcome test (human sound on SA $-$ \\textit{ISO-P}; sensitivity analysis)}"),
+  endr(rrow("\\quad SA $-$ \\textit{ISO-P} difference", "Europe",
     sprintf("%s (%d)", comma(her$n), her$n_sites),
     sprintf("%s (%s)", f3(her$estimate), f3(her$std.error)), fp(her$p.value), "")))
 lines <- c(lines, "\\bottomrule", "\\end{tabular}")
@@ -509,7 +615,7 @@ lines <- c(
   row4("Scale-use controls", sty$estimate[sty$check == "scale_use_controls"],
        sty$std.error[sty$check == "scale_use_controls"],
        sty$p.value[sty$check == "scale_use_controls"]),
-  row4("Both sides style-proofed", sty$estimate[sty$check == "both_sides_styleproof"],
+  row4("Ipsatised predictor, outcome adjusted for scale use", sty$estimate[sty$check == "both_sides_styleproof"],
        sty$std.error[sty$check == "both_sides_styleproof"],
        sty$p.value[sty$check == "both_sides_styleproof"]),
   "\\addlinespace",
@@ -531,7 +637,7 @@ COD_TEX <- c(share = "Natural share (proportion)",
              raw_item = "Raw natural-sound item",
              balance_reversed = "Mechanical--natural balance (reversed)",
              dominant_binary = "Natural-dominant (binary)",
-             ipsative = "Ipsatised natural share")
+             ipsative = "Ipsatised natural-sound rating")
 lines <- c(
   "\\begin{tabular}{l llll}",
   "\\toprule",
@@ -601,7 +707,7 @@ lines <- c(
             sprintf("%s (%s)", f3(t3n5e$estimate), f3(t3n5e$std.error)), fp(t3n5e$p.value))),
   endr(rrow("Site-cluster bootstrap (1{,}000)",
             eci(t3bt2$boot_mean, t3bt2$ci_lo, t3bt2$ci_hi), "")),
-  endr(rrow("Style-proofed interaction",
+  endr(rrow("Response-style check (ipsatised predictor, scale-use controls)",
             sprintf("%s (%s)", f3(t3sty$estimate), f3(t3sty$std.error)), fp(t3sty$p.value))),
   endr(rrow("Within $\\times$ within (Mundlak)",
             sprintf("%s (%s)", f3(t3mun$estimate), f3(t3mun$std.error)), fp(t3mun$p.value))),
@@ -611,13 +717,12 @@ lines <- c(
 wtab(lines, "siTab_t3.tex")
 
 # =============================================================================
-# SI: expectation-fit theory test
+# SI: class-typical profile test (unsigned mismatch)
 # =============================================================================
 mp <- g("analysis_11_expectation_fit_test", "mismatch_coefficient_path.csv")
-sd_ <- g("analysis_11_expectation_fit_test", "signed_deviation_decomposition.csv")
 mc <- g("analysis_11_expectation_fit_test", "mismatch_by_class.csv")
-STEP_TEX <- c(mismatch_only = "Mismatch only", plus_quality = "+ composition quality",
-              plus_pleasantness = "+ ISO pleasantness", plus_level = "+ measured level")
+STEP_TEX <- c(mismatch_only = "Mismatch only", plus_quality = "+ natural share",
+              plus_pleasantness = "+ Pleasantness", plus_level = "+ measured level")
 
 lines <- c(
   "\\begin{tabular}{ll rrr}",
@@ -635,16 +740,6 @@ for (oc in c("SA", "OA", "ISOP")) {
   lines <- c(lines, "\\addlinespace")
 }
 lines <- c(lines,
-  endr("\\multicolumn{5}{l}{Signed deviations from the class-typical profile (SA)}"),
-  endr(rrow("\\quad More-than-typical natural sound", "", "",
-            sprintf("%s (%s)", f3(sd_$estimate[sd_$term == "nat_dev_zl"]),
-                    f3(sd_$std.error[sd_$term == "nat_dev_zl"])),
-            fp(sd_$p.value[sd_$term == "nat_dev_zl"]))),
-  endr(rrow("\\quad More-than-typical mechanical sound", "", "",
-            sprintf("%s (%s)", f3(sd_$estimate[sd_$term == "mech_dev_zl"]),
-                    f3(sd_$std.error[sd_$term == "mech_dev_zl"])),
-            fp(sd_$p.value[sd_$term == "mech_dev_zl"]))),
-  "\\addlinespace",
   endr(sprintf("\\multicolumn{5}{l}{Unsigned mismatch within class (SA; all $q \\geq %.2f$)}",
                min(mc$q))))
 for (k in seq_len(nrow(mc))) {
@@ -722,39 +817,44 @@ lines <- c(lines, "\\bottomrule", "\\end{tabular}")
 wtab(lines, "siTab_behaviour.tex")
 
 # =============================================================================
-# SI: place-identity premium and quantile profile
+# SI: site differences beyond composition, SA-OA premium structure, thresholds
 # =============================================================================
-pt <- g("analysis_14_place_identity_premium", "premium_by_class_test.csv")
-pm <- g("analysis_14_place_identity_premium", "premium_class_means.csv")
+cb <- g("analysis_27_second_review_checks", "class_beyond_composition.csv")
+ssd <- g("analysis_27_second_review_checks", "site_sd_before_after_composition.csv")
 th <- g("analysis_26_post_review_checks", "threshold_specific_logits.csv")
 pl <- g("analysis_15_sa_premium_structure", "premium_structure_with_level.csv")
-PMOD_TEX <- c(composition_only_30sites = "Composition, 30 sites",
-              composition_plus_level_30sites = "Comp. + level, 30 sites")
+SSD_TEX <- c(language_only = "Language only", composition = "Plus composition",
+             composition_plus_level = "Plus composition and $L_\\mathrm{Aeq}$")
+CBM_TEX <- c(composition = "Class added to the composition model",
+             composition_plus_level = "Class added, $L_\\mathrm{Aeq}$ also in the model")
 
 lines <- c(
   "\\begin{tabular}{ll lll}",
   "\\toprule",
-  endr(rrow("Block", "Term", "Estimate (SE)", "$p$", "")),
-  "\\midrule")
-for (m in names(PMOD_TEX)) {
-  sub <- filter(pt, model == m)
-  for (k in seq_len(nrow(sub))) {
-    r <- sub[k, ]
-    cls <- sub("class4", "", r$term)
-    lines <- c(lines, endr(rrow(
-      ifelse(k == 1, paste0("Premium: ", PMOD_TEX[m]), ""),
-      paste0(CLASS_TEX[cls], " (vs civic)"),
-      sprintf("%s (%s)", f3(r$estimate), f3(r$std.error)), fp(r$p.value), "")))
-  }
-  mm <- filter(pm, model == m)
-  for (k in seq_len(nrow(mm))) {
-    r <- mm[k, ]
-    lines <- c(lines, endr(rrow("",
-      sprintf("\\quad mean, %s (%d sites)", CLASS_TEX[r$class4], r$n_sites),
-      sprintf("%s (SD %s)", f3(r$premium_mean), f3(r$premium_sd)), "", "")))
-  }
-  lines <- c(lines, "\\addlinespace")
+  endr(rrow("Block", "Term", "Estimate (SE) / [95\\% CI]", "$p$", "")),
+  "\\midrule",
+  endr("\\multicolumn{5}{l}{Between-site SD of SA (site random intercept, profile 95\\% CI)}"))
+for (k in seq_len(nrow(ssd))) {
+  r <- ssd[k, ]
+  lines <- c(lines, endr(rrow("", SSD_TEX[r$model],
+                              eci(r$site_sd, r$ci_lo, r$ci_hi), "", "")))
 }
+lines <- c(lines, "\\addlinespace",
+  endr("\\multicolumn{5}{l}{Space class beyond composition (one model; sensitivity analysis, uncorrected $p$)}"))
+for (m in names(CBM_TEX)) {
+  sub <- filter(cb, model == m)
+  lr <- filter(sub, term == "class4_lrt")
+  lines <- c(lines, endr(rrow(CBM_TEX[m],
+    sprintf("Likelihood-ratio test, $\\chi^2$(%d)", as.integer(lr$std.error)),
+    f2(lr$estimate), fp(lr$p.value), "")))
+  for (tm in c("class4civic", "class4heritage", "class4transport")) {
+    r <- filter(sub, term == tm)
+    lines <- c(lines, endr(rrow("", paste0("\\quad ", CLASS_TEX[sub("class4", "", tm)], " (vs park)"),
+                                sprintf("%s (%s)", f3(r$estimate), f3(r$std.error)),
+                                fp(r$p.value), "")))
+  }
+}
+lines <- c(lines, "\\addlinespace")
 PREM_TERM <- c(traffic_noise_zl = "Traffic noise", human_sounds_zl = "Human sounds",
                natural_sounds_zl = "Natural sounds", other_noise_zl = "Other noise",
                laeq_a_zl = "$L_\\mathrm{Aeq}$",
@@ -771,14 +871,14 @@ for (k in seq_len(nrow(pl))) {
                               fp(r$p.value), "")))
 }
 lines <- c(lines, "\\addlinespace",
-  endr("\\multicolumn{5}{l}{Threshold-specific composition effects (log-odds per SD; sensitivity analysis)}"))
+  endr("\\multicolumn{5}{l}{Threshold-specific composition effects (log-odds per SD, $p$, change in probability per SD; sensitivity analysis)}"))
 for (k in seq_len(nrow(th))) {
   r <- th[k, ]
   lines <- c(lines, endr(rrow("",
                               sprintf("%s (%.1f\\%% above)", gsub(">=", "$\\\\geq$", r$threshold),
                                       100 * r$share_above),
                               sprintf("%s (%s)", f3(r$estimate), f3(r$std.error)),
-                              fp(r$p.value), "")))
+                              fp(r$p.value), f3(r$ame_per_sd))))
 }
 lines <- c(lines, "\\bottomrule", "\\end{tabular}")
 wtab(lines, "siTab_premium.tex")
@@ -786,43 +886,84 @@ wtab(lines, "siTab_premium.tex")
 # =============================================================================
 # SI: appropriate-but-not-pleasant shares and class logit
 # =============================================================================
-ab <- g("analysis_02_sa_divergence", "appropriate_not_pleasant_share.csv") %>%
-  filter(arm != "europe")
-lg <- g("analysis_06_space_class_grain", "abnp_class_logit.csv")
-SC_TEX <- c(park = "Park", civic_square = "Civic square",
-            civic_cultural = "Civic cultural", heritage_civic = "Heritage civic",
-            transport_street = "Transport street",
-            transport_waterside = "Transport waterside")
+ab  <- g("analysis_02_sa_divergence", "appropriate_not_pleasant_share.csv")
+ab4 <- g("analysis_02_sa_divergence", "appropriate_not_pleasant_share_class4.csv")
+lg  <- g("analysis_06_space_class_grain", "abnp_class_logit.csv")
+lge <- g("analysis_27_second_review_checks", "abnp_class_logit_europe.csv")
+SUB_TEX <- c(civic_square = "civic squares", civic_cultural = "cultural plaza",
+             transport_street = "transport streets",
+             transport_waterside = "transport waterside")
+SUB_OF <- c(civic_square = "civic", civic_cultural = "civic",
+            transport_street = "transport", transport_waterside = "transport")
+
+# (1) shares by the four analysis classes, with the civic and transport
+# classes also split into their descriptive sub-classes
 lines <- c(
-  "\\begin{tabular}{ll rrr}",
+  "\\begin{tabular}{ll rrrrr}",
   "\\toprule",
-  endr(rrow("Arm", "Space class", "$n$", "ABNP share \\%", "")),
+  endr(rrow("Arm", "Space class", "Sites", "$n$",
+            "\\makecell[r]{SA $\\geq$ 4 and\\\\\\textit{ISO-P} $< 0$ (\\%)}",
+            "\\makecell[r]{SA $\\geq$ 4 among\\\\\\textit{ISO-P} $< 0$ (\\%)}",
+            "\\makecell[r]{SA $\\geq$ 4 among\\\\$L_\\mathrm{Aeq} > 65$ dB (\\%)}")),
   "\\midrule")
 for (a in c("pooled", "china")) {
-  sub <- filter(ab, arm == a) %>% arrange(desc(share_abnp))
-  for (k in seq_len(nrow(sub))) {
-    r <- sub[k, ]
+  sub4 <- filter(ab4, arm == a) %>%
+    mutate(class4 = factor(class4, levels = CLASS_LEVELS)) %>% arrange(class4)
+  for (k in seq_len(nrow(sub4))) {
+    r <- sub4[k, ]
+    st_key <- paste0(ifelse(a == "pooled", "Pooled_", "China_"), as.character(r$class4))
+    mc_r <- filter(mc_sum, stratum == st_key)
     lines <- c(lines, endr(rrow(ifelse(k == 1, ifelse(a == "pooled", "Pooled", "China"), ""),
-                                SC_TEX[r$space_class], comma(r$n),
-                                f1(100 * r$share_abnp), "")))
+                                CLASS_TEX[as.character(r$class4)], r$n_sites, comma(r$n),
+                                f1(100 * r$share_abnp),
+                                f1(100 * mc_r$fpr_isop_neg_raw),
+                                f1(100 * mc_r$fpr_loud65_sa4))))
+    if (a == "pooled") {
+      parts <- filter(ab, arm == a, space_class %in% names(SUB_OF)[SUB_OF == as.character(r$class4)]) %>%
+        arrange(desc(n))
+      for (j in seq_len(nrow(parts))) {
+        q <- parts[j, ]
+        lines <- c(lines, endr(rrow("", paste0("\\quad of which ", SUB_TEX[q$space_class]),
+                                    "", comma(q$n), f1(100 * q$share_abnp), "--", "--")))
+      }
+    }
   }
-  lines <- c(lines, "\\addlinespace")
+  if (a == "pooled") lines <- c(lines, "\\addlinespace")
 }
+lines <- c(lines, "\\bottomrule", "\\end{tabular}")
+wtab(lines, "siTab_abnp.tex")
+
+# (2) logistic models of the class contrast
 ABNP_TERM <- c(class4civic = "Civic (vs park)", class4heritage = "Heritage (vs park)",
                class4transport = "Transport (vs park)",
                languageita = "Italian (vs English)",
                languagespa = "Spanish (vs English)",
                "language普通话" = "Mandarin (vs English)")
-lines <- c(lines, endr("\\multicolumn{5}{l}{Logistic model (vs park; language-adjusted, site random intercept)}"))
+or_ci <- function(est, se) sprintf("%s [%s, %s]", f2(exp(est)), f2(exp(est - 1.96 * se)),
+                                   f2(exp(est + 1.96 * se)))
+lines <- c(
+  "\\begin{tabular}{ll lll}",
+  "\\toprule",
+  endr(rrow("Model", "Term", "Odds ratio [95\\% CI]", "$p$", "$q$")),
+  "\\midrule")
+first <- TRUE
 for (k in seq_len(nrow(lg))) {
   r <- lg[k, ]
   if (r$term == "(Intercept)") next
-  lines <- c(lines, endr(rrow("", ABNP_TERM[r$term],
-                              sprintf("OR %s", f2(r$odds_ratio)),
+  lines <- c(lines, endr(rrow(ifelse(first, sprintf("Pooled ($n$ = %s)", comma(sum(ab4$n[ab4$arm == "pooled"]))), ""),
+                              ABNP_TERM[r$term], or_ci(r$estimate, r$std.error),
+                              fp(r$p.value), ifelse(is.na(r$q), "", fp(r$q)))))
+  first <- FALSE
+}
+lines <- c(lines, "\\addlinespace")
+for (k in seq_len(nrow(lge))) {
+  r <- lge[k, ]
+  lines <- c(lines, endr(rrow(ifelse(k == 1, sprintf("European arm only ($n$ = %s)", comma(r$n)), ""),
+                              ABNP_TERM[r$term], or_ci(r$estimate, r$std.error),
                               fp(r$p.value), "")))
 }
 lines <- c(lines, "\\bottomrule", "\\end{tabular}")
-wtab(lines, "siTab_abnp.tex")
+wtab(lines, "siTab_abnp_models.tex")
 
 # =============================================================================
 # SI: dB-equivalence failure and N5 models
@@ -830,6 +971,9 @@ wtab(lines, "siTab_abnp.tex")
 dbq <- g("analysis_13_db_equivalence_and_n5", "db_equivalence.csv")
 n5m <- g("analysis_13_db_equivalence_and_n5", "n5_headline_models.csv") %>%
   filter(model != "loso_summary")
+N5_TERM <- c(loudness_n5_zl = "$N_5$", natural_share_zl = "natural share",
+             "loudness_n5_zl:natural_share_zl" = "$N_5$ $\\times$ natural share")
+stopifnot(all(n5m$term %in% names(N5_TERM)))
 lines <- c(
   "\\begin{tabular}{l l}",
   "\\toprule",
@@ -848,8 +992,8 @@ lines <- c(
 for (k in seq_len(nrow(n5m))) {
   r <- n5m[k, ]
   lines <- c(lines, endr(rrow(
-    sprintf("\\quad %s: %s", ifelse(r$model == "lmer_siteRE", "Site RE", "Equal site weights"),
-            gsub("_", "\\\\_", r$term)),
+    sprintf("\\quad %s: %s", ifelse(r$model == "lmer_siteRE", "Site random intercept", "Equal site weights"),
+            N5_TERM[r$term]),
     sprintf("%s (%s), $p$ %s", f3(r$estimate), f3(r$std.error),
             ifelse(r$p.value < 0.001, "$<$ 0.001", paste0("= ", sprintf("%.3f", r$p.value)))))))
 }
@@ -857,30 +1001,46 @@ lines <- c(lines, "\\bottomrule", "\\end{tabular}")
 wtab(lines, "siTab_dbeq.tex")
 
 # =============================================================================
-# SI: Noorderplantsoen exclusion sensitivity
-# =============================================================================
-nor <- g("analysis_04_psychoacoustic_dose_response", "sa_indicator_screen.csv") %>%
-  filter(arm %in% c("pooled", "pooled_no_noorderplantsoen"),
-         adjustment == "adjusted") %>%
-  select(arm, label, n, estimate, std.error, p.value, q) %>%
-  pivot_wider(names_from = arm, values_from = c(n, estimate, std.error, p.value, q))
+# SI: analytical handling of the Noorderplantsoen measurements.
+# Counts come from the adopted core; six formerly available measurements were
+# excluded following the original-audio check (17 October 2026).
+noorder <- filter(d, site_key == "EU_038_Noorderplantsoen")
+lines <- c("\\begin{tabular}{lr}", "\\toprule",
+ endr(rrow("Analytical inclusion", "Respondents")), "\\midrule",
+ endr(rrow("Noorderplantsoen survey responses retained", nrow(noorder))),
+ endr(rrow("Noorderplantsoen responses with valid acoustics",sum(!is.na(noorder$laeq_a)))),
+ endr(rrow("All survey responses retained",comma(nrow(d)))),
+ endr(rrow("Valid measured level: China",comma(sum(d$region=="China" & !is.na(d$laeq_a))))),
+ endr(rrow("Valid measured level: Europe",comma(sum(d$region=="Europe" & !is.na(d$laeq_a))))),
+ endr(rrow("Valid measured level: pooled",comma(sum(!is.na(d$laeq_a))))),
+ endr(rrow("Complete acoustic indicators: pooled",comma(sum(complete.cases(d[,ACOUSTIC$var]))))),
+ "\\bottomrule", "\\end{tabular}")
+wtab(lines,"siTab_noorder.tex")
 
-lines <- c(
-  "\\begin{tabular}{l llll}",
-  "\\toprule",
-  endr(rrow("Indicator", "Pooled estimate (SE)", "$q$",
-            "Excl. Noorderplantsoen (SE)", "$q$")),
-  "\\midrule")
-for (k in seq_len(nrow(nor))) {
-  r <- nor[k, ]
-  lines <- c(lines, endr(rrow(r$label,
-    sprintf("%s (%s)", f3(r$estimate_pooled), f3(r$std.error_pooled)),
-    fp(r$q_pooled),
-    sprintf("%s (%s)", f3(r$estimate_pooled_no_noorderplantsoen),
-            f3(r$std.error_pooled_no_noorderplantsoen)),
-    fp(r$q_pooled_no_noorderplantsoen))))
+# Complete retrospective comparisons and auditable priority membership.
+a28 <- "analysis_28_landuse_misclassification_and_transfer"
+cv <- g(a28, "loso_loco_transfer_summary.csv")
+pc <- g(a28, "cross_continent_transfer_park_civic.csv")
+model_short <- function(x) sub("_.*", "", x)
+lines <- c("\\begin{tabular}{llrrrr}", "\\toprule",
+ endr(rrow("Evaluation", "Model", "$n$ (train/test)", "$R^2$", "Site $\\rho$", "$p$ vs M0")), "\\midrule")
+for (i in seq_len(nrow(cv))) {
+ r <- cv[i,]; lines <- c(lines, endr(rrow(ifelse(grepl("LOSO",r$scheme),"Held-out site","Held-out city"),model_short(r$model),comma(r$n_obs),
+ sprintf("$%.4f$",r$oos_r2),f3(r$site_spearman_rho),ifelse(is.na(r$p_vs_m0_wilcox),"--",fp(r$p_vs_m0_wilcox)))))
 }
-lines <- c(lines, "\\bottomrule", "\\end{tabular}")
-wtab(lines, "siTab_noorder.tex")
-
+lines <- c(lines,"\\midrule")
+for (i in seq_len(nrow(pc))) {
+ r <- pc[i,]; nm <- ifelse(grepl("natural_x",r$model),"M3N",ifelse(grepl("both_x",r$model),"M3NH",model_short(r$model)))
+ lines <- c(lines,endr(rrow(gsub("_", " ",r$direction),nm,paste0(comma(r$n_train),"/",comma(r$n_test)),f3(r$oos_r2),"--","--")))
+}
+wtab(c(lines,"\\bottomrule","\\end{tabular}"),"siTab_transfer.tex")
+pr <- g(a28,"site_priority_reclassification.csv")
+pra <- g(a28,"site_priority_acoustic_subset.csv")
+pr <- left_join(pr, select(pra,site_key,sa_rank_acoustic=sa_rank,priority_sa_acoustic=priority_by_sa),by="site_key")
+rankmark <- function(rank,flag) ifelse(is.na(rank),"--",paste0(rank,ifelse(flag,"*","")))
+lines <- c("\\begin{tabular}{llrrrr}","\\toprule",endr(rrow("Site","Class","SA (30)","Pleasantness (30)","SA (29)","Level (29)")),"\\midrule")
+for (i in seq_len(nrow(pr))) {
+ r <- pr[i,]; lines <- c(lines,endr(rrow(SITE_EN[[r$site_key]],CLASS_TEX[[r$class4]],rankmark(r$sa_rank,r$priority_by_sa),rankmark(r$isop_rank,r$priority_by_isop),rankmark(r$sa_rank_acoustic,r$priority_sa_acoustic),rankmark(r$quiet_rank,r$priority_by_laeq))))
+}
+wtab(c(lines,"\\bottomrule","\\end{tabular}"),"siTab_priority.tex")
 message("tables.R done.")

@@ -50,9 +50,14 @@ d_ab <- d %>% filter(!is.na(isop)) %>%
   mutate(abnp = as.integer(soundscape_appropriateness >= 4 & isop < 0))
 m_ab <- glmer(abnp ~ class4 + language + (1 | site), family = binomial, data = d_ab,
               control = glmerControl(optimizer = "bobyqa"))
+# The three class contrasts form one family (BH q); the language terms are
+# adjustments, not estimands, and carry no q.
 ab_terms <- broom.mixed::tidy(m_ab, effects = "fixed") %>%
-  mutate(odds_ratio = exp(estimate)) %>%
-  select(term, estimate, odds_ratio, std.error, p.value)
+  mutate(odds_ratio = exp(estimate),
+         is_class = startsWith(term, "class4"),
+         q = NA_real_) %>%
+  mutate(q = replace(q, is_class, fdr(p.value[is_class]))) %>%
+  select(term, estimate, odds_ratio, std.error, p.value, q)
 write_csv(ab_terms, file.path(OUT, "abnp_class_logit.csv"))
 
 # (d) Composition effect generality across classes

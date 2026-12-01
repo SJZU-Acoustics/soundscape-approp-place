@@ -1,7 +1,7 @@
 # =============================================================================
-# Figure 5 -- Appropriateness is not pleasantness renamed. (a) variance in SA
-# explained within sites by the evaluative battery; (b) site rankings under SA
-# vs ISO pleasantness diverge; (c) "appropriate but not pleasant" responses
+# Figure 5 -- Appropriateness is not pleasantness renamed. (a) within-site
+# variance in SA explained by the evaluative ratings; (b) site rankings under SA
+# vs Pleasantness diverge; (c) "appropriate but not pleasant" responses
 # concentrate in transport spaces; (d) the SA-OA premium is carried by human
 # sound and the transport class.
 # Sources: analysis_02 (incremental variance, site rankings, ABNP shares),
@@ -10,62 +10,74 @@
 
 source(file.path(dirname(sub("--file=", "", grep("--file=", commandArgs(FALSE), value = TRUE)[1])), "style.R"))
 
-# ---- Panel a: variance explained --------------------------------------------------
+# ---- Panel a: within-site variance explained ----------------------------------------
+# Share of the SA variance among respondents of the same site that the evaluative
+# ratings explain, (R2_step - R2_site) / (1 - R2_site), all steps on the same cases.
 var_dat <- read_csv(odir("analysis_02_sa_divergence", "sa_incremental_variance.csv"),
                     show_col_types = FALSE) %>%
-  pivot_longer(c(r2_site_only, r2_oa, r2_oa_iso, r2_oa_iso_adj),
-               names_to = "step", values_to = "r2") %>%
+  pivot_longer(c(within_oa, within_oa_iso, within_oa_iso_adj),
+               names_to = "step", values_to = "share") %>%
   mutate(step = factor(recode(step,
-                              r2_site_only = "Site",
-                              r2_oa = "+ OA",
-                              r2_oa_iso = "+ ISO",
-                              r2_oa_iso_adj = "+ Loudness"),
-                       levels = c("Site", "+ OA", "+ ISO", "+ Loudness")),
+                              within_oa = "OA",
+                              within_oa_iso = "+ ISO",
+                              within_oa_iso_adj = "+ Loudness"),
+                       levels = c("OA", "+ ISO", "+ Loudness")),
          arm = factor(arm, levels = c("china", "pooled", "europe")))
 
-p_a <- ggplot(var_dat, aes(x = step, y = r2, colour = arm, group = arm)) +
+p_a <- ggplot(var_dat, aes(x = step, y = 100 * share, colour = arm, group = arm)) +
   geom_line(linewidth = 0.4, alpha = 0.7) +
   geom_point(size = 1.8) +
   scale_colour_manual(values = c(ARM_COLS, pooled = "#000000"),
                       labels = c(ARM_LABELS, pooled = "Pooled"),
                       breaks = c("pooled", "china", "europe")) +
   scale_x_discrete(expand = expansion(add = 0.35)) +
-  scale_y_continuous(limits = c(0, 0.62), breaks = seq(0, 0.6, 0.2)) +
-  labs(x = NULL, y = expression("Variance in SA explained ("*italic(R)^2*")"),
+  scale_y_continuous(limits = c(0, 52), breaks = seq(0, 50, 10), expand = c(0, 0)) +
+  labs(x = NULL, y = "Within-site SA variance explained (%)",
        colour = NULL) +
   theme_pub() +
   theme(legend.position = "inside", legend.position.inside = c(0.03, 0.97),
         legend.justification = c(0, 1))
 
 # ---- Panel b: site-ranking divergence ---------------------------------------------
+# Ranks of the site means of within-language standardised ratings (absolute
+# ratings are never compared across survey languages).
 ranks <- read_csv(odir("analysis_02_sa_divergence", "site_rank_divergence.csv"),
                   show_col_types = FALSE) %>%
   filter(arm == "pooled") %>%
   label_sites() %>%
   mutate(class4 = factor(CLASS4_FROM_SPACE[space_class], levels = CLASS_LEVELS),
-         flag = site_en %in% c("San Marco", "Camden Town"))
+         flag = site_en %in% c("Camden Town", "Torrington Square"))
+
 
 rho <- read_csv(odir("analysis_02_sa_divergence", "site_rank_correlation.csv"),
                 show_col_types = FALSE) %>%
   filter(arm == "pooled") %>% pull(spearman_site_sa_isop)
 
+# Two-line labels set right-aligned below their points, where the panel is empty
+lab_b <- filter(ranks, flag) %>%
+  mutate(site_lab = recode(site_en, "Camden Town" = "Camden\nTown",
+                           "Torrington Square" = "Torrington\nSquare"),
+         nx = 30.4 - isop_rank, ny = -3.4)
+
 p_b <- ggplot(ranks, aes(x = isop_rank, y = sa_rank, colour = class4)) +
   geom_abline(intercept = 0, slope = 1, linewidth = 0.3, colour = "grey55") +
   geom_point(size = 1.6) +
-  geom_text_repel(data = filter(ranks, flag), aes(label = site_en),
+  geom_text_repel(data = lab_b, aes(label = site_lab),
                   size = 8 / .pt, family = BASE_FAMILY, colour = "black",
-                  min.segment.length = 0, seed = 14, box.padding = 0.35) +
-  annotate("text", x = 30, y = 1.2, label = paste0("italic(rho) == ", round(rho, 2)),
+                  min.segment.length = 0, seed = 14, force = 0, hjust = 1,
+                  lineheight = 0.9, nudge_x = lab_b$nx, nudge_y = lab_b$ny) +
+  annotate("text", x = 30, y = 1.2, label = paste0("italic(rho) == ", sprintf("%.2f", rho)),
            parse = TRUE, size = 8 / .pt, family = BASE_FAMILY, hjust = 1) +
   scale_colour_manual(values = CLASS_COLS, labels = CLASS_LABELS, name = NULL) +
   scale_x_continuous(limits = c(0.5, 30.5), breaks = c(1, 10, 20, 30)) +
   scale_y_continuous(limits = c(0.5, 30.5), breaks = c(1, 10, 20, 30)) +
-  labs(x = "Site rank by ISO pleasantness", y = "Site rank by SA") +
+  labs(x = "Site rank by Pleasantness", y = "Site rank by SA") +
+  guides(colour = guide_legend(nrow = 2)) +
   theme_pub() +
-  # legend inside the empty top-left corner (no sites rank <= 12 by ISO and
-  # >= 22 by SA), stacked like panel a; a top-strip legend clips under free()
-  theme(legend.position = "inside", legend.position.inside = c(0.03, 0.97),
-        legend.justification = c(0, 1))
+  # two-row legend in the empty top-left strip (no site ranks <= 18 by ISO
+  # pleasantness and >= 26 by SA); a top-strip legend clips under free()
+  theme(legend.position = "inside", legend.position.inside = c(0, 1),
+        legend.justification = c(0, 1), legend.key.spacing.x = unit(1, "pt"))
 
 # ---- Panel c: appropriate-but-not-pleasant by class --------------------------------
 abnp <- read_csv(odir("analysis_02_sa_divergence", "appropriate_not_pleasant_share.csv"),
@@ -116,7 +128,7 @@ p_d <- ggplot(prem, aes(x = estimate, y = label)) +
   geom_point(size = 1.7, colour = "#0072B2") +
   scale_x_continuous(breaks = seq(-0.3, 0.9, 0.3)) +
   scale_y_discrete(drop = FALSE) +
-  labs(x = "Effect on SA-OA premium (SD)", y = NULL) +
+  labs(x = "Slope for SA minus OA (SD)", y = NULL) +
   theme_pub() +
   theme_forest_y() +
   theme(plot.margin = margin(5.5, 12, 5.5, 5.5))

@@ -4,8 +4,8 @@
 # across 9 indicators is a discovery family, so BH/FDR within each
 # arm x adjustment family (knowledge/MEMORY.md rule 1). Pooled models use
 # within-language z scores plus a language fixed effect and site random
-# intercepts; sensitivity drops the implausible Noorderplantsoen LAeq site
-# (n = 8, site-mean 28 dB).
+# intercepts. The core builder excludes Noorderplantsoen acoustics while
+# retaining its survey responses.
 
 source("_shared/helpers.R")
 OUT <- file.path(PROJECT_DIR, "analysis_04_psychoacoustic_dose_response/outcome")
@@ -47,12 +47,11 @@ run_screen <- function(d, arm_tag) {
 
 d_cn <- load_sa_data("china")
 d_pool <- load_sa_data("pooled")
-d_pool_sens <- d_pool %>% filter(site_key != "EU_038_Noorderplantsoen")
+
 
 screen <- bind_rows(
   run_screen(d_cn, "china"),
-  run_screen(d_pool, "pooled"),
-  run_screen(d_pool_sens, "pooled_no_noorderplantsoen")
+  run_screen(d_pool, "pooled")
 )
 write_csv(screen, file.path(OUT, "sa_indicator_screen.csv"))
 

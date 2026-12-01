@@ -2,7 +2,7 @@
 # Figure 1 -- Composition, not measured level, decides whether a place sounds
 # right. (a) standardised effects of perceived source composition vs measured
 # LAeq on SA; (b) within-site (Mundlak) decomposition for natural share and
-# LAeq; (c) conditioning on perceived loudness (total vs direct effects).
+# LAeq; (c) total effects against effects with perceived loudness held constant.
 # Sources: analysis_05 (source weights, composite indices), analysis_04
 # (LAeq screen total effect), analysis_09 (T2 base model), analysis_18
 # (natural-share Mundlak), analysis_07 (LAeq Mundlak), analysis_25 (loudness
@@ -16,7 +16,7 @@ weights <- read_csv(odir("analysis_05_source_composition", "source_weight_profil
                     show_col_types = FALSE) %>%
   filter(arm == "pooled", outcome == "soundscape_appropriateness") %>%
   transmute(label = SOURCE_LABELS[source],
-            block = "Source saliencies\n(mutually adjusted)",
+            block = "Sound-source salience ratings\n(mutually adjusted)",
             estimate, se = std.error)
 
 t2 <- read_csv(odir("analysis_09_person_covariate_robustness", "headline_covariate_ladder.csv"),
@@ -39,7 +39,7 @@ laeq <- read_csv(odir("analysis_04_psychoacoustic_dose_response", "sa_indicator_
 pa_dat <- bind_rows(t2, indices, weights, laeq) %>%
   mutate(lo = ci_lo(estimate, se), hi = ci_hi(estimate, se),
          block = factor(block, levels = c("Composite indices",
-                                          "Source saliencies\n(mutually adjusted)",
+                                          "Sound-source salience ratings\n(mutually adjusted)",
                                           "Measured level")),
          colour_key = case_when(
            label == "Natural share" ~ "natural_sounds",
@@ -98,7 +98,7 @@ p_b <- ggplot(pb_dat, aes(x = component, y = estimate, colour = predictor)) +
                                  "LAeq (measured)" = "#000000"),
                       labels = c("Natural share" = "Natural share",
                                  "LAeq (measured)" = "*L*<sub>Aeq</sub> (measured)")) +
-  scale_y_continuous(limits = c(-0.27, 0.62), breaks = seq(-0.2, 0.6, 0.2)) +
+  scale_y_continuous(limits = c(-0.34, 0.62), breaks = seq(-0.2, 0.6, 0.2)) +
   labs(x = NULL, y = "Effect on SA (SD/SD)", colour = NULL) +
   theme_pub() +
   theme(legend.position = "inside", legend.position.inside = c(0.04, 0.99),
@@ -111,19 +111,19 @@ comp_lo <- read_csv(odir("analysis_25_loudness_conditioning", "composition_lo_co
   filter(term == "natural_share_zl",
          model %in% c("total", "direct_Lo_controlled")) %>%
   mutate(predictor = "Natural share",
-         step = ifelse(model == "total", "Total", "Direct\n(loudness held)"))
+         step = ifelse(model == "total", "Total", "Perceived\nloudness held"))
 
 lev_lo <- read_csv(odir("analysis_25_loudness_conditioning", "level_lo_conditioning.csv"),
                    show_col_types = FALSE) %>%
   filter(term == "laeq_a_zl",
          model %in% c("total", "direct_Lo_controlled")) %>%
   mutate(predictor = "LAeq (measured)",
-         step = ifelse(model == "total", "Total", "Direct\n(loudness held)"))
+         step = ifelse(model == "total", "Total", "Perceived\nloudness held"))
 
 pc_dat <- bind_rows(comp_lo, lev_lo) %>%
   mutate(lo = ci_lo(estimate, std.error), hi = ci_hi(estimate, std.error),
          predictor = factor(predictor, levels = c("Natural share", "LAeq (measured)")),
-         step = factor(step, levels = c("Total", "Direct\n(loudness held)")))
+         step = factor(step, levels = c("Total", "Perceived\nloudness held")))
 
 med_share <- read_csv(odir("analysis_25_loudness_conditioning", "composition_mediated_share.csv"),
                       show_col_types = FALSE)$mediated_share_descriptive
@@ -134,8 +134,8 @@ p_c <- ggplot(pc_dat, aes(x = step, y = estimate, colour = predictor, group = pr
   geom_errorbar(aes(ymin = lo, ymax = hi), width = 0, linewidth = 0.5) +
   geom_point(size = 1.8) +
   annotate("text", x = 2.42, y = 0.235,
-           label = sprintf("%.1f%% via\nperceived loudness", 100 * med_share),
-           size = 8 / .pt, family = BASE_FAMILY, hjust = 1, lineheight = 0.95) +
+           label = sprintf("\u2212%.1f%%", 100 * med_share),
+           size = 8 / .pt, family = BASE_FAMILY, hjust = 1) +
   scale_colour_manual(values = c("Natural share" = unname(SOURCE_COLS["natural_sounds"]),
                                  "LAeq (measured)" = "#000000"), guide = "none") +
   scale_y_continuous(limits = c(-0.16, 0.36), breaks = seq(-0.1, 0.3, 0.1)) +
